@@ -144,7 +144,7 @@ def adempimenti_lab():
             z.writestr("01_uniemens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
             z.writestr("02_F24_DATI_LAB.csv", csv_bytes(["sezione","registro","codice","tipo","movimento"],
                      ([r.f24_sezione,r.name,r.f24_codice,r.f24_tipo,v] for r,v in f24_righe)))
-            campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR")
+            campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR","IMP_SOST5","SOST5","IMP_SOST15","SOST15")
             z.writestr("03_CU_DATI_LAB.csv", csv_bytes(["matricola","dipendente", *campi_cu],
                      ([e.registration_number,e.name,*(d.get(k,0) for k in campi_cu)] for e,d in cu)))
             z.writestr("04_770_DATI_LAB.csv", csv_bytes(["registro","codice","tipo","movimento_annuale"],

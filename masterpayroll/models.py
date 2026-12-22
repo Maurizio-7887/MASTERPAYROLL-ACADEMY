@@ -737,6 +737,21 @@ class PraticaIndennita(db.Model):
     __table_args__ = (db.UniqueConstraint("workspace_id", "leave_id", "mese"),)
 
 
+class RequisitoSostitutiva(db.Model):
+    """Requisiti documentati del lavoratore per le imposte sostitutive del 5% e del 15% (L. 199/2025)."""
+    __tablename__ = "requisiti_sostitutiva"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    anno = db.Column(db.Integer, nullable=False)
+    reddito_precedente = db.Column(db.Float, nullable=False)
+    incremento = db.Column(db.Float, nullable=False, default=0.)
+    gia_agevolato_15 = db.Column(db.Float, nullable=False, default=0.)
+    rinuncia_5 = db.Column(db.Boolean, nullable=False, default=False)
+    rinuncia_15 = db.Column(db.Boolean, nullable=False, default=False)
+    __table_args__ = (db.UniqueConstraint("workspace_id", "employee_id", "anno"),)
+
+
 class Cessazione(db.Model):
     """Cessazione del rapporto di lavoro: prospetto del TFR e busta di liquidazione (struttura IT_CESS)."""
     __tablename__ = "cessazioni"
@@ -910,7 +925,7 @@ class AiStato(db.Model):
     __table_args__ = (db.UniqueConstraint("workspace_id", "chiave", name="uq_ai_stato_ws_chiave"),)
 
 
-WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, PraticaIndennita, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
+WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, PraticaIndennita, RequisitoSostitutiva, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
                     Leave, Familiare, Contract, Employee, RuleInput, SalaryRule, PayrollStructure,
                     SalaryRuleCategory, ContributionRegister, Partner, ResourceCalendarLeave,
                     ResourceCalendarAttendance, ResourceCalendar, LeaveType, Livello, Parametro,

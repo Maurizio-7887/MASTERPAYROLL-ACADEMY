@@ -70,4 +70,10 @@ SPIEGAZIONI = {
     "ai-sportello": "METTIAMO ALLA PROVA LO SPORTELLO HR. Risponde ai dipendenti sui loro dati, ma non deve mai mostrare quelli di un collega.",
     "ai-regole": "IMPARIAMO LE REGOLE SULL'AI E I DATI DEI LAVORATORI. AI Act, GDPR e Statuto dei lavoratori dicono cosa si può fare e cosa no.",
     "consegna": "CONSEGNIAMO L'ESERCITAZIONE. Il docente vede tutto il lavoro fatto e la tua nota.",
+    "app": "CONFRONTIAMO L'APPRENDISTA CON GLI ALTRI. Chi si sta formando paga meno contributi: calcoliamo quanto.",
+    "inf": "CALCOLIAMO UN INFORTUNIO. I primi giorni li paga l'azienda, poi l'INAIL paga direttamente il lavoratore.",
+    "cong": "CALCOLIAMO UN CONGEDO PARENTALE. L'azienda anticipa in busta l'indennità dell'INPS e poi la recupera.",
+    "sost-requisiti": "VERIFICHIAMO CHI HA DIRITTO ALLE IMPOSTE PIÙ BASSE. Prima di calcolare servono il reddito 2025 e l'aumento del contratto: senza questi dati si applica l'IRPEF.",
+    "sost-calcolo": "CALCOLIAMO L'IMPOSTA A MANO. Così capisci che cosa fa il programma nella busta: prima i contributi, poi il 15%.",
+    "dossier": "CONTROLLIAMO I RIEPILOGHI PER GLI ENTI. UniEmens, F24, CU e 770 nascono dalle stesse buste, quindi i totali devono coincidere.",
 }

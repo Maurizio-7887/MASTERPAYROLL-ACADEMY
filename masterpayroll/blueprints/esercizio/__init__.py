@@ -316,6 +316,17 @@ def pagina_del_passo(ep, corrente, passo=None):
             mesi = [m for nome,m in (("ottobre",10),("novembre",11),("dicembre",12),("settembre",9)) if nome in tit]
             if len(mesi)==1 and slip and (slip.date_from.year!=2026 or slip.date_from.month!=mesi[0]):
                 return False
+    if passo and corrente == "gruppi.run":
+        # Il gruppo aperto deve essere quello del passo: su quello del mese prima non si può fare nulla.
+        run = PayslipRun.query.filter_by(workspace_id=g.ws.id, id=(request.view_args or {}).get("run_id")).first()
+        testo = (passo["titolo"] + " " + " ".join(str(x) for x in passo["campi"])).casefold()
+        tredicesima = "tredicesima" in testo
+        mesi = [m for nome, m in (("settembre", 9), ("ottobre", 10), ("novembre", 11), ("dicembre", 12)) if nome in testo]
+        if run and tredicesima and not (run.struct and run.struct.code == "IT13"):
+            return False
+        if run and not tredicesima and len(mesi) == 1 and (
+                (run.date_start.year, run.date_start.month) != (2026, mesi[0]) or (run.struct and run.struct.code == "IT13")):
+            return False
     if ep == corrente:
         return True
     gruppi = {"gruppi.runs", "gruppi.run_new", "gruppi.run"}
@@ -469,6 +480,41 @@ def _indennita_calcolata(codice, codice_riga, importo):
     return False
 
 
+def _esposito():
+    return _q(Employee).filter_by(registration_number="0004").first()
+
+
+def _requisiti_esposito():
+    from ...sostitutive import esito, requisito
+    e = _esposito()
+    return bool(e and all(spetta for _, spetta, _m in esito(requisito(e.workspace_id, e.id))))
+
+
+def _risposta_sostitutiva(testo):
+    e = _esposito()
+    s = e and _q(Payslip).filter_by(employee_id=e.id, date_from=date(2026, 9, 1), credit_note=False).first()
+    lordo = s.get_salary_line_total("STR50") if s else 0
+    if not lordo:
+        return False, "Non trovo lo straordinario festivo di settembre di Esposito: chiedi al docente di controllare l'ambiente."
+    contributi = round(-lordo * (s.get_salary_line_total("INPS_DIP") + s.get_salary_line_total("INPS_AGG"))
+                       / s.get_salary_line_total("IMP_PREV"), 2)
+    imposta = round((lordo - contributi) * .15 + 1e-9, 2)
+    try:
+        valore = float(str(testo or "").replace("€", "").replace(" ", "").replace(",", "."))
+    except ValueError:
+        valore = float("nan")
+    def it(x):
+        return f"{x:.2f}".replace(".", ",")
+    if abs(valore - imposta) <= .02:
+        return True, ("Esatto. I contributi si tolgono prima perché su quei soldi il lavoratore non paga imposte; poi il 15% "
+                      "sostituisce IRPEF e addizionali.")
+    if abs(valore - lordo * .15) <= .02:
+        return False, (f"Hai calcolato il 15% su tutto lo straordinario. Prima togli i contributi: {it(lordo)} − {it(contributi)} "
+                       f"= {it(lordo - contributi)} €. Il 15% si calcola su questo importo.")
+    return False, (f"Non torna ancora. Lo straordinario è {it(lordo)} € e i contributi sono {it(contributi)} €: fai la "
+                   "sottrazione e calcola il 15% del risultato.")
+
+
 def _dossier_scaricato():
     return _q(EsercizioSpunta).filter_by(esercizio="laboratorio-specialistico",passo="dossier").first() is not None
 
@@ -492,6 +538,19 @@ ESERCIZI["laboratorio-specialistico"]={"titolo":"Laboratorio specialistico: appr
         [("Assenza","6 giorni interi in un mese futuro"),("Pratica","RMG 100 €, carenza 60%, integrazione 0%"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("INF","INF_INAIL",120),"Riga informativa INAIL 120 €."),
     _lab_passo("cong","Congedo parentale: indennità anticipata","assenze.leaves",
         [("Assenza","5 giorni interi in un mese futuro"),("Pratica","RMG 100 €, aliquota 80%, 5 giorni indennizzabili"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("CONG","CONG_INPS",400),"Indennità INPS 400 €."),
+    dict(_lab_passo("sost-requisiti","Imposte sostitutive: registra i requisiti di Esposito","sostitutive.requisiti",
+        [("Dipendente","0004 · Esposito Giuseppe"),("Reddito di lavoro 2025","24000"),
+         ("Aumento mensile del rinnovo","53,17"),("Pulsante","Salva i requisiti")],
+        _requisiti_esposito,"Per Esposito spettano sia il 5% sia il 15%."),
+        nota="53,17 € è l'aumento del livello C3 da giugno 2026. Le buste che calcolerai dopo useranno queste imposte."),
+    dict(_lab_passo("sost-calcolo","Imposte sostitutive: calcola il 15% di settembre","sostitutive.requisiti",
+        [("Leggi","Nella riga 09/2026 di Esposito: straordinario festivo/notturno e percentuale dei contributi"),
+         ("Prima operazione","Togli dallo straordinario i contributi"),
+         ("Seconda operazione","Calcola il 15% di quello che resta"),
+         ("Scrivi qui sotto","L'imposta in euro, per esempio 12,34")],
+        None,"L'IRPEF su quella somma sarebbe almeno del 23%: il lavoratore risparmia."),
+        nota="La busta di settembre è già confermata e non cambia: qui fai il conto a mano.",
+        domanda=_risposta_sostitutiva, etichetta="Imposta al 15% in €"),
     _lab_passo("dossier","Scarica il dossier e verifica le quadrature","f24.adempimenti_lab",
         [("Periodo","Scegli un mese con cedolini confermati"),("Esporta","Scarica il pacchetto ZIP di laboratorio"),("Controlla","Confronta UniEmens, F24, CU, 770, INAIL e LUL")],_dossier_scaricato,"Esportazione effettuata con dati confermati; nessun invio agli enti.")
 ]}

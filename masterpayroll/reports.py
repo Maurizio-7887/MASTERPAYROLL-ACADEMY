@@ -168,6 +168,7 @@ def payslip_pdf(ws, slips):
             for w in slip.worked_days_line_ids]
         riep = [["Imponibile previdenziale", eur(_code_total(slip, "IMP_PREV"))],
                 ["Imponibile fiscale", eur(_code_total(slip, "IMP_FISC"))],
+                *([["Somme a imposta sostitutiva", eur(_cat_total(slip, "AGEV"))]] if _cat_total(slip, "AGEV") else []),
                 ["IRPEF lorda", eur(_code_total(slip, "IRPEF_LORDA"))],
                 ["Detrazioni", eur(_cat_total(slip, "DETR"))],
                 ["Quota TFR del mese", eur(_code_total(slip, "TFR"))]]

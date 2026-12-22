@@ -35,8 +35,8 @@
   function trovaPulsante(testo) {
     var t = norm(testo).replace(/^(il |la )?pulsante /, ''), bb = document.querySelectorAll('button, a.btn, input[type=submit]');
     for (var i = 0; i < bb.length; i++) {
-      if (!visibile(bb[i])) continue;
-      var x = norm(bb[i].value || bb[i].textContent);
+      if (!visibile(bb[i]) || bb[i].disabled) continue;
+      var x = norm(bb[i].tagName === 'INPUT' ? bb[i].value : bb[i].textContent); // il value di un button è il comando interno
       if (x && (x === t || x.indexOf(t) === 0 || t.indexOf(x) === 0)) return bb[i];
     }
     return null;
@@ -61,7 +61,10 @@
     var punti = [], pulsanti = [];
     campi.forEach(function (c) {
       var k = c[0], v = c[1];
-      if (/^pulsante/i.test(k)) { var b = trovaPulsante(v.replace(/[«»]/g, '')); if (b) pulsanti.push({el: b, testo: 'Premi <b>«' + esc(v.replace(/[«»]/g, '')) + '»</b>'}); return; }
+      if (/^pulsante/i.test(k)) { var b = trovaPulsante(v.replace(/[«»]/g, '')), buste = document.querySelector('input[name=ids]');
+        // Nel gruppo: «Genera» solo se è vuoto, «Esegui» solo se ci sono buste.
+        if (/^genera buste/i.test(v) && buste || /^esegui sui/i.test(v) && !buste) b = null;
+        if (b) pulsanti.push({el: b, testo: 'Premi <b>«' + esc(v.replace(/[«»]/g, '')) + '»</b>'}); return; }
       if (NON_CAMPI.test(norm(k))) return;
       var el = trovaCampo(k); if (!el) return;
       var verbo = el.tagName === 'SELECT' ? 'scegli' : el.type === 'checkbox' ? '' : 'scrivi';
@@ -86,7 +89,7 @@
       var pp = puntiDelPasso(sez), primo = null;
       for (var i = 0; i < pp.punti.length; i++) if (!fatto(pp.punti[i].el, pp.punti[i].v)) { primo = pp.punti[i]; break; }
       if (primo) { bers = primo.el; ora = '✍️ ' + primo.testo; }
-      else if (pp.pulsanti.length) { bers = pp.pulsanti[0].el; ora = '👉 ' + pp.pulsanti[0].testo; }
+      else if (pp.pulsanti.length) { var ult = pp.pulsanti[pp.pulsanti.length - 1]; bers = ult.el; ora = '👉 ' + ult.testo; }
       else {
         var letto = sez.querySelector('button[value=fatto]'), domanda = sez.querySelector('input[name=risposta]');
         bers = (domanda && !domanda.value.trim() ? domanda : letto) || sez.querySelector('.guida-campi');

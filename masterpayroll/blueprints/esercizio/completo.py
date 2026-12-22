@@ -149,7 +149,7 @@ passo("leggi-santini", C3, "Leggi la prima busta di Santini", "gruppi.runs",
       nota="Le trattenute sono NEGATIVE, come in Odoo. Il TFR e i contributi dell'azienda non sono nella busta del dipendente.")
 passo("conferma-ott", C3, "Conferma le 9 buste di ottobre e chiudi il gruppo", "gruppi.runs",
       [("Menu", "Libro paga → Gruppi buste paga → «Ottobre 2026»"), ("Elenco buste", "spunta tutte le buste"),
-       ("Azione", "Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"), ("Poi", "pulsante «Chiudi lotto»")],
+       ("Azione", "Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"), ("Pulsante", "Chiudi lotto")],
       attesa="9 buste «Completata» e gruppo chiuso: da ora entrano in F24, LUL, contabilità e controllo.",
       check=lambda: _chiuso(_gruppo(*OTT), 9))
 passo("email-ott", C3, "Invia le buste di ottobre per email", "gruppi.runs",
@@ -209,8 +209,8 @@ passo("leggi-nov", C5, "Controlla una busta di novembre creata dall'AI Lab", "gr
        ("Tab «Giorni lavorati e apporti»", "STR25 = 1, STR50 = 6 (il 13 novembre è il patrono), malattia il 26-27"),
        ("Tab «Calcolo stipendio»", "righe STR25 e STR50 con le maggiorazioni")])
 passo("chiudi-nov", C5, "Conferma le 9 buste di novembre e chiudi il gruppo", "gruppi.runs",
-      [("Menu", "«Novembre 2026»"), ("Azione", "spunta tutte → Cambia stato → Conferma → Esegui sui selezionati"),
-       ("Poi", "pulsante «Chiudi lotto»")], check=lambda: _chiuso(_gruppo(*NOV), 9))
+      [("Menu", "Libro paga → Gruppi buste paga → «Novembre 2026»"), ("Azione", "spunta tutte → Cambia stato → Conferma"),
+       ("Pulsante", "Esegui sui selezionati"), ("Pulsante", "Chiudi lotto")], check=lambda: _chiuso(_gruppo(*NOV), 9))
 passo("ai-anomalie", C5, "AI Lab 3 · Trova le 7 anomalie nascoste nello storico", "ai.anomalie",
       [("Menu", "AI Lab → 3. Anomalie prima della chiusura"),
        ("Riquadro di destra", "reparto Saldatura, base 2026-07, mese 2026-09 → «Scomponi»: leggi le 3 cause"),
@@ -245,14 +245,19 @@ passo("tfr-galli", C5, "Simula il TFR in caso di dimissioni di Galli (senza conf
 # ------------------------------------------------------------------------------------------------ 6 · Dicembre e fine anno
 passo("tredicesima", C6, "Tredicesima: genera, conferma e chiudi", "gruppi.run_new",
       [("Menu", "Libro paga → Gruppi buste paga → «Nuovo»"), ("Nome", "Tredicesima 2026"),
-       ("Periodo", "01/12/2026 – 31/12/2026"), ("Struttura", "IT13 · CCNL Metalmeccanico Industria - tredicesima"),
-       ("Poi", "Salva → Genera buste paga (9) → spunta tutte → Cambia stato → Conferma → Chiudi lotto")],
+       ("Dal", "01/12/2026"), ("Al", "31/12/2026"), ("Struttura", "IT13 · CCNL Metalmeccanico Industria - tredicesima"),
+       ("Pulsante", "Salva"), ("Pulsante", "Genera buste paga"), ("Controlla", "9 dipendenti spuntati, poi «Genera»"),
+       ("Azione", "spunta tutte le buste → Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"),
+       ("Pulsante", "Chiudi lotto")],
       attesa="Santini ha 3 ratei (ottobre-dicembre), Moretti 7, gli altri 12. IRPEF all'aliquota marginale.",
       check=lambda: _chiuso(_gruppo(*DIC, struct="IT13"), 9))
 passo("dicembre", C6, "Buste di dicembre: genera, conferma e chiudi", "gruppi.run_new",
       [("Menu", "Libro paga → Gruppi buste paga → «Nuovo»"), ("Nome", "Dicembre 2026"),
-       ("Periodo", "01/12/2026 – 31/12/2026"), ("Struttura", "vuota"),
-       ("Poi", "Genera buste paga (9) → leggi il CONGUAGLIO di Moretti e Santini → Conferma tutte → Chiudi lotto")],
+       ("Dal", "01/12/2026"), ("Al", "31/12/2026"), ("Attenzione", "la struttura resta vuota: vale quella del contratto"),
+       ("Pulsante", "Salva"), ("Pulsante", "Genera buste paga"), ("Controlla", "9 dipendenti spuntati, poi «Genera»"),
+       ("Leggi", "il CONGUAGLIO nelle buste di Moretti e Santini"),
+       ("Azione", "spunta tutte le buste → Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"),
+       ("Pulsante", "Chiudi lotto")],
       attesa="Nelle buste di dicembre compare il conguaglio di fine anno (CONG_IRPEF, CONG_CUNEO).",
       check=lambda: _chiuso(_gruppo(*DIC), 9))
 passo("contab-dic", C6, "Registra le paghe di dicembre in contabilità", "contabilita.prima_nota_paghe",

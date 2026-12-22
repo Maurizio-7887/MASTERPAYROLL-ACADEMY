@@ -14,7 +14,7 @@
 <div class="o-sheet alone mt-3" style="max-width:720px">
   <h6>Righe busta paga per registro contributi <span class="o-model">payslip.lines.contribution.register</span></h6>
   <p class="small text-muted">Seleziona uno o più registri nell'elenco, scegli il periodo e stampa il report delle righe delle buste <strong>completate</strong>.</p>
-  <div class="d-flex gap-2 align-items-end">
+  <div class="d-flex flex-wrap gap-2 align-items-end">
     <div><label class="small">Dalla data</label><input type="date" name="date_from" value="{{ d1.isoformat() }}" class="form-control form-control-sm"></div>
     <div><label class="small">Alla data</label><input type="date" name="date_to" value="{{ d2.isoformat() }}" class="form-control form-control-sm"></div>
     <button class="btn btn-sm btn-primary"><i class="bi bi-printer"></i> Stampa</button>

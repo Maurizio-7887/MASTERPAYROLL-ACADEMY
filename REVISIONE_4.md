@@ -14,3 +14,12 @@ Verifica delle modifiche B1-B5. Nessun merge su main, nessun deploy.
 - B3: il passo si completava ancora svolgendo l'esercizio principale e si perdeva confermando le buste. Ora l'allievo
   calcola il risparmio INPS dell'apprendista e lo scrive; se sbaglia, Virgilio spiega come si ottiene.
   Anche infortunio e congedo restano completati dopo la conferma.
+
+## Completamento (22 dicembre, sera)
+- Imposte sostitutive 2026: 5% sugli aumenti dei rinnovi (F24 1075) e 15% su straordinario festivo e notturno (F24 1076),
+  con limiti di reddito, rinuncia scritta e tetto annuo di 1.500 €. Pagina Libro paga → Imposte sostitutive.
+  Senza requisiti registrati la busta resta identica a prima. Due passi nuovi nel laboratorio specialistico.
+  Base al netto dei contributi; somme fuori da reddito IRPEF, detrazioni e cuneo, dentro la capienza del trattamento integrativo.
+- Guida: su un gruppo di buste di un altro mese offre «Apri la pagina»; la luce riconosce anche i pulsanti con comando
+  interno («Calcola scheda», «Chiudi lotto», «In corso»).
+- Telefono: nessuna pagina più larga dello schermo.

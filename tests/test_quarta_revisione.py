@@ -69,3 +69,21 @@ def test_confronto_apprendista_vale_anche_dopo_la_conferma(docente, ws):
     v = a.get_salary_line_total("IMP_PREV") * .0919 - abs(a.get_salary_line_total("INPS_DIP"))
     assert "Esatto" in docente.post("/esercizio/spunta", data={"passo": "app", "azione": "fatto", "risposta": f"{v:.2f}"},
                                     follow_redirects=True).get_data(as_text=True)
+
+
+def test_la_guida_riconosce_il_gruppo_sbagliato(docente, ws):
+    """Con la tredicesima chiusa davanti, il passo di dicembre deve offrire «Apri la pagina»."""
+    from masterpayroll.blueprints.esercizio import completo
+    from masterpayroll.models import PayrollStructure, PayslipRun
+    it13 = PayrollStructure.query.filter_by(workspace_id=ws.id, code="IT13").one().id
+    def crea(nome, mese, struct=""):
+        docente.post("/runs/new", data=dict(name=nome, date_start=f"2026-{mese}-01", date_end=f"2026-{mese}-31", struct_id=struct))
+        return PayslipRun.query.filter_by(workspace_id=ws.id, name=nome).one().id
+    ott, tred, dic = crea("Ott", 10), crea("Tred", 12, it13), crea("Dic", 12)
+    ids = [p["id"] for p in completo.P]
+    def qui(run, passo):
+        t = docente.get(f"/runs/{run}").get_data(as_text=True)
+        return f'data-i="{ids.index(passo)}"' in t and t.split(f'class="guida-passo" data-i="{ids.index(passo)}"')[1].split('data-qui="')[1][0] == "1"
+    assert qui(tred, "tredicesima") and not qui(dic, "tredicesima") and not qui(ott, "tredicesima")
+    assert qui(dic, "dicembre") and not qui(tred, "dicembre") and not qui(ott, "dicembre")
+    assert qui(ott, "conferma-ott") and not qui(dic, "conferma-ott")

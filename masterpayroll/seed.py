@@ -19,6 +19,7 @@ from .models import (WORKSPACE_MODELS, ContributionRegister, Contract, Employee,
                      RuleInput, SalaryRule, SalaryRuleCategory, ScaglioneIrpef, Workspace, db, now)
 
 PARAMETRI = [
+    ("AUDIT_2026_V4", "Versione imposte sostitutive 2026", 1.0, ""),
     ("AUDIT_2026_V3", "Versione revisione indennità 2026", 1.0, ""),
     ("APP_ADDETTI", "Apprendistato: addetti all'assunzione (azienda didattica)", 8.0, "n."),
     ("APP_DIP", "Apprendistato: IVS dipendente (base)", 5.84, "%"),
@@ -57,6 +58,8 @@ CATEGORIE = [
      "Malattia: pagate in busta per conto dell'INPS. Imponibili IRPEF, non contributive; si recuperano nel DM10/F24."),
     ("TFRC", "Trattamento di fine rapporto liquidato", "ESENTE",
      "TFR pagato alla cessazione: tassazione separata, fuori dal reddito del mese e dai contributi."),
+    ("AGEV", "Redditi con imposta sostitutiva", None,
+     "Parte della busta tassata al 5% o al 15% invece che con l'IRPEF: esce dall'imponibile fiscale. È già nel lordo."),
     ("NET", "Netto", None, ""),
     ("COMP", "Contributi a carico azienda", None, "Come la categoria 'Company Contribution' di Odoo."),
     ("TOT", "Totali aziendali", None, ""),
@@ -76,6 +79,8 @@ REGISTRI = [
     ("INPS - indennità anticipate (recupero)", "INPS", "inps", "DM10", "credito"),
     ("Erario - ritenute TFR (1012)", "Agenzia delle Entrate", "erario", "1012", "debito"),
     ("Erario - imposta sostitutiva rivalutazione TFR (1713)", "Agenzia delle Entrate", "erario", "1713", "debito"),
+    ("Erario - imposta sostitutiva 5% aumenti contrattuali (1075)", "Agenzia delle Entrate", "erario", "1075", "debito"),
+    ("Erario - imposta sostitutiva 15% notturno e festivo (1076)", "Agenzia delle Entrate", "erario", "1076", "debito"),
 ]
 
 PY = "python"
@@ -129,6 +134,31 @@ OLD_REDD_CODE = "aliquota = abs(rules.INPS_DIP.amount_percentage)\nresult = arro
 NEW_REDD_CODE = OLD_REDD_CODE.replace("rules.INPS_DIP.amount_percentage", "result_rules.INPS_DIP.rate")
 OLD_INAIL_CODE = "result = arrotonda(IMP_PREV * payroll.INAIL_TASSO / 1000)"
 NEW_INAIL_CODE = "result = 0 if contract.contract_type == 'apprendistato' else arrotonda(IMP_PREV * payroll.INAIL_TASSO / 1000)"
+# imposte sostitutive 2026: le somme agevolate escono dal reddito IRPEF ma contano per la capienza del trattamento
+V3_IMP_FISC_CODE, V3_REDD_CODE = IMP_FISC_CODE, NEW_REDD_CODE
+IMP_FISC_CODE += " - categories.AGEV"
+NEW_REDD_CODE = NEW_REDD_CODE.replace("* (1 - aliquota / 100))", "* (1 - aliquota / 100) - AGEV_ANNUO)").replace(
+    "result =", "AGEV_ANNUO = (result_rules.IMP_SOST5 and result_rules.IMP_SOST5.total or 0) * contract.mensilita\nresult =")
+IMP_SOST5_CODE = """if payroll.cessazione:
+    base = RATEI13 * payroll.sost_aumento / contract.retribuzione_mensile if result_rules.RATEI13 else 0
+elif payroll.ordinaria:
+    base = max(0, BASIC + categories.ASS * BASIC / categories.BASIC) * payroll.sost_quota if categories.BASIC > 0 else 0
+else:
+    base = TREDICESIMA * payroll.sost_aumento / contract.retribuzione_mensile
+result = arrotonda(base * (1 + categories.PREV / IMP_PREV)) if IMP_PREV > 0 else 0"""
+IMP_SOST15_CODE = ("voce = result_rules.STR50\nlordo = arrotonda(voce.quantity * voce.rate * arrotonda(voce.amount) / 100)\n"
+                   "netto = lordo * (1 + categories.PREV / IMP_PREV) if IMP_PREV > 0 else 0\n"
+                   "result = arrotonda(min(netto, payroll.sost_residuo_15))")
+V3_TRATT_COND = "result = tools.trattamento_integrativo_spetta(REDD_ANNUO)"
+TRATT_COND = ("agevolato = (result_rules.IMP_SOST5 and result_rules.IMP_SOST5.total or 0) * contract.mensilita\n"
+              "result = tools.trattamento_integrativo_spetta(REDD_ANNUO, agevolato)")
+V3_CONG_TRATT_CODE = ("spettante = tools.trattamento_integrativo_annuo(payroll.cong_imponibile + IMP_FISC, payroll.cong_giorni, payroll.cong_determinato)\n"
+                      "corrente = result_rules.TRATT_INT and result_rules.TRATT_INT.total or 0\n"
+                      "result = arrotonda(spettante - payroll.cong_trattamento - corrente)")
+CONG_TRATT_CODE = V3_CONG_TRATT_CODE.replace("payroll.cong_determinato)", "payroll.cong_determinato, payroll.cong_agevolato + categories.AGEV)")
+FORMULE_V4 = {"IMP_FISC": (V3_IMP_FISC_CODE, IMP_FISC_CODE), "REDD_ANNUO": (V3_REDD_CODE, NEW_REDD_CODE),
+              "CONG_TRATT_INT": (V3_CONG_TRATT_CODE, CONG_TRATT_CODE)}
+FORMULE_PRECEDENTI["IMP_FISC"] = (FORMULE_PRECEDENTI["IMP_FISC"][0], IMP_FISC_CODE)
 FORMULE_PRECEDENTI.update({
     "CONG_IRPEF": (OLD_CONG_CODE, CONG_CODE),
     "IRPEF_CESS": (OLD_CESS_IRPEF_CODE, CESS_IRPEF_CODE),
@@ -213,6 +243,25 @@ REGOLE = [
       amount_percentage_base="IMP_PREV - payroll.MASSIMALE_1FASCIA_MESE",
       note="Regola FIGLIA di INPS_DIP: viene valutata solo se la regola padre è applicabile. "
            "Semplificazione: nella realtà il superamento si verifica sul cumulo annuo."),
+    R(code="IMP_SOST5", name="Aumento contrattuale tassato al 5%", sequence=190, category="AGEV",
+      struct=["IT_ORD", "IT13", "IT_CESS"], appears_on_payslip=False, condition_select=PY,
+      condition_python="result = payroll.sost_aumento > 0", amount_select="code", amount_python_compute=IMP_SOST5_CODE,
+      note="Quota della paga base che viene dal rinnovo del contratto, al netto dei contributi. I requisiti si "
+           "registrano in Libro paga → Imposte sostitutive."),
+    R(code="IMP_SOST15", name="Straordinario festivo/notturno tassato al 15%", sequence=191, category="AGEV",
+      struct=["IT_ORD"], appears_on_payslip=False, condition_select=PY,
+      condition_python="result = payroll.sost_residuo_15 > 0 and result_rules.STR50",
+      amount_select="code", amount_python_compute=IMP_SOST15_CODE,
+      note="Tutto lo straordinario festivo o notturno al netto dei contributi, fino a 1.500 € nell'anno; il resto "
+           "paga l'IRPEF ordinaria."),
+    R(code="SOST5", name="Imposta sostitutiva 5% aumenti contrattuali", sequence=251, category="FISC",
+      struct=["IT_ORD", "IT13", "IT_CESS"], register="Erario - imposta sostitutiva 5% aumenti contrattuali (1075)",
+      condition_select=PY, condition_python="result = result_rules.IMP_SOST5", amount_select="code",
+      amount_python_compute="result = -arrotonda(IMP_SOST5 * 5 / 100)", note="Al posto di IRPEF e addizionali."),
+    R(code="SOST15", name="Imposta sostitutiva 15% notturno e festivo", sequence=252, category="FISC",
+      struct=["IT_ORD"], register="Erario - imposta sostitutiva 15% notturno e festivo (1076)",
+      condition_select=PY, condition_python="result = result_rules.IMP_SOST15", amount_select="code",
+      amount_python_compute="result = -arrotonda(IMP_SOST15 * 15 / 100)", note="Al posto di IRPEF e addizionali."),
     R(code="IMP_FISC", name="Imponibile fiscale", sequence=200, category="IMP", struct=["IT_ORD", "IT13", "IT_CESS"],
       appears_on_payslip=False, amount_select="code", amount_python_compute=IMP_FISC_CODE,
       note="I contributi del dipendente sono deducibili (PREV è negativo); l'indennità di malattia INPS è imponibile IRPEF."),
@@ -249,7 +298,7 @@ REGOLE = [
       amount_select="code", amount_python_compute="result = -contract.add_com_rata"),
     R(code="TRATT_INT", name="Trattamento integrativo", sequence=300, category="CRED", struct=["IT_ORD"],
       register="Credito - trattamento integrativo (1701)", condition_select=PY,
-      condition_python="result = tools.trattamento_integrativo_spetta(REDD_ANNUO)",
+      condition_python=TRATT_COND,
       amount_select="fix", amount_fix=100.0, note="Ex bonus 100 €: 1.200 € l'anno, 100 € al mese."),
     R(code="IND_CUNEO", name="Somma esente cuneo fiscale", sequence=310, category="CRED", struct=["IT_ORD"],
       register="Credito - somma esente cuneo fiscale", condition_select="range", condition_range="REDD_ANNUO",
@@ -312,9 +361,7 @@ REGOLE = [
     R(code="CONG_TRATT_INT", name="Conguaglio trattamento integrativo", sequence=316, category="CRED", struct=["IT_ORD", "IT_CESS"],
       register="Credito - trattamento integrativo (1701)", condition_select=PY,
       condition_python="result = (payslip.date_to.month == 12 or payroll.cessazione) and payroll.cong_giorni > 0 and payroll.cong_trattamento_noto",
-      amount_select="code", amount_python_compute=("spettante = tools.trattamento_integrativo_annuo(payroll.cong_imponibile + IMP_FISC, payroll.cong_giorni, payroll.cong_determinato)\n"
-          "corrente = result_rules.TRATT_INT and result_rules.TRATT_INT.total or 0\n"
-          "result = arrotonda(spettante - payroll.cong_trattamento - corrente)"),
+      amount_select="code", amount_python_compute=CONG_TRATT_CODE,
       note="Scenario didattico fino a 15.000 euro; richiede il credito storico noto. Non gestisce detrazioni personali della fascia superiore."),
     # --- cessazione: busta di liquidazione (struttura IT_CESS)
     R(code="ORARIA_C", name="Paga oraria (liquidazione)", sequence=10, category=None, struct=["IT_CESS"],
@@ -803,6 +850,11 @@ def upgrade_workspace(ws: Workspace):
         if vecchia_nuova and ((r.amount_python_compute or "").strip() == vecchia_nuova[0] or
                               (r.code == "TFR" and r.amount_python_compute == V2_TFR_CODE)):
             r.amount_python_compute = vecchia_nuova[1]
+        v4 = FORMULE_V4.get(spec["code"])
+        if v4 and (r.amount_python_compute or "").strip() == v4[0]:
+            r.amount_python_compute = v4[1]
+        if spec["code"] == "TRATT_INT" and (r.condition_python or "").strip() == V3_TRATT_COND:
+            r.condition_python = TRATT_COND
         if spec["code"] == "CONG_CUNEO" and r.condition_python == "result = payslip.date_to.month == 12 and payroll.cong_giorni > 0":
             r.condition_python = spec["condition_python"]
     db.session.flush()

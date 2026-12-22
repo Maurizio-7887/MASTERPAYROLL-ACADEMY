@@ -24,6 +24,9 @@
     <tr><td class="code">27</td><td>Addizionale comunale (saldo) trattenuta</td><td class="num">{{ (d.ADD_COM or 0)|euro }}</td></tr>
     <tr><td class="code">391</td><td>Trattamento integrativo erogato</td><td class="num">{{ (d.TRATT_INT or 0)|euro }}</td></tr>
     <tr><td class="code">701</td><td>Somma esente del cuneo fiscale (non tassata)</td><td class="num">{{ (d.CUNEO or 0)|euro }}</td></tr>
+    {% if d.SOST5 or d.SOST15 %}<tr class="table-light"><td colspan="3" class="small fw-semibold">Imposte sostitutive 2026 (somme fuori dal reddito IRPEF)</td></tr>
+    <tr><td class="code">—</td><td>Aumenti contrattuali tassati al 5%: imponibile {{ (d.IMP_SOST5 or 0)|euro }}</td><td class="num">{{ (d.SOST5 or 0)|euro }}</td></tr>
+    <tr><td class="code">—</td><td>Straordinario festivo e notturno tassato al 15%: imponibile {{ (d.IMP_SOST15 or 0)|euro }}</td><td class="num">{{ (d.SOST15 or 0)|euro }}</td></tr>{% endif %}
     <tr class="table-light"><td colspan="3" class="small fw-semibold">Dati previdenziali (INPS)</td></tr>
     <tr><td class="code">—</td><td>Imponibile previdenziale</td><td class="num">{{ (d.IMP_PREV or 0)|euro }}</td></tr>
     <tr><td class="code">—</td><td>Contributi a carico del lavoratore trattenuti</td><td class="num">{{ (d.INPS or 0)|euro }}</td></tr>

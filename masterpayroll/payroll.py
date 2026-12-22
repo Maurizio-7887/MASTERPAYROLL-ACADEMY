@@ -342,6 +342,9 @@ def get_payroll_dict(slip, contracts):
         res["cessazione"] = bool(slip.struct and slip.struct.code == "IT_CESS")
         res["ordinaria"] = bool(slip.struct and slip.struct.code == "IT_ORD")
         res.update(dati_conguaglio(slip, contract))
+        from .sostitutive import valori_regole
+        res.update(valori_regole(slip, contract, res["cong_sost15"]))
+        res["reddito_ordinario_annuo"] = round(res["reddito_ordinario_annuo"] - res["sost_aumento"] * 12 * (1 - aliq / 100), 2)
     return res
 
 
@@ -352,7 +355,7 @@ def dati_conguaglio(slip, contract):
     from datetime import timedelta
     anno = slip.date_to.year
     d1, d2 = date(anno, 1, 1), min(date(anno, 12, 31), slip.date_to)
-    imp = irpef = cuneo = trattamento = 0.0
+    imp = irpef = cuneo = trattamento = sost5 = sost15 = 0.0
     trattamento_noto = True
     q = Payslip.query.filter(Payslip.workspace_id == slip.workspace_id, Payslip.employee_id == slip.employee_id,
                              Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2,
@@ -368,6 +371,10 @@ def dati_conguaglio(slip, contract):
                 cuneo += sg * ln.total
             elif ln.code in ("TRATT_INT", "CONG_TRATT_INT"):
                 trattamento += sg * ln.total
+            elif ln.code == "IMP_SOST5":
+                sost5 += sg * ln.total
+            elif ln.code == "IMP_SOST15":
+                sost15 += sg * ln.total
     for p in ProgressivoAnnuo.query.filter_by(workspace_id=slip.workspace_id, employee_id=slip.employee_id, anno=anno):
         imp += p.imponibile_fiscale or 0
         irpef += p.irpef_trattenuta or 0
@@ -386,6 +393,7 @@ def dati_conguaglio(slip, contract):
     return {"cong_imponibile": round(imp, 2), "cong_irpef": round(irpef, 2), "cong_cuneo": round(cuneo, 2),
             "cong_giorni": min(365, len(giorni)), "cong_trattamento": round(trattamento, 2),
             "cong_trattamento_noto": trattamento_noto,
+            "cong_agevolato": round(sost5 + sost15, 2), "cong_sost15": round(sost15, 2),
             "cong_determinato": contract.contract_type == "determinato"}
 
 

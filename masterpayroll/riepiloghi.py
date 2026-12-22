@@ -165,6 +165,10 @@ def dati_cu(employee, anno, ws_id):
                 tot["RIT_TFR"] -= v
             elif ln.code == "SOST_TFR":
                 tot["SOST_TFR"] -= v
+            elif ln.code in ("SOST5", "SOST15"):
+                tot[ln.code] -= v
+            elif ln.code in ("IMP_SOST5", "IMP_SOST15"):
+                tot[ln.code] += v
             elif ln.code == "MAL_INPS":
                 tot["MAL_INPS"] += v
     return {k: round(v, 2) for k, v in tot.items()}
