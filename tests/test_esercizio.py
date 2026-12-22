@@ -37,7 +37,7 @@ def test_esercizio_ottobre_dicembre(docente, app):
     ws = _ws()
     # la finestra c'è su ogni pagina, con il primo passo da fare
     h = docente.get("/").get_data(as_text=True)
-    assert 'id="guida"' in h and "Esercizio passo passo" in h and "Parti da un ambiente pulito" in h
+    assert 'id="guida"' in h and "Esercizio passo passo" in h and "ambiente di partenza" in h
     assert all(not s for s in _stati(ws).values())
     docente.post("/esercizio/scegli", data={"esercizio": "ottobre-dicembre-2026"})   # nella finestra si sceglie l'esercizio
     assert "Paghe da ottobre a dicembre 2026" in docente.get("/").get_data(as_text=True)

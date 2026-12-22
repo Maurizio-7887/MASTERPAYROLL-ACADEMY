@@ -128,7 +128,7 @@ Piano e decisioni in `PIANO_AI_PAGHE.md`.
 ## Esercizio passo passo
 
 **Due esercizi nella stessa finestra** (scelta in alto nella finestra, ricordata per sessione): l'esercizio completo
-«tutto il programma, AI Lab compreso» (40 passi, `blueprints/esercizio/completo.py`, predefinito) e quello storico
+«tutto il programma, AI Lab compreso» (42 passi, `blueprints/esercizio/completo.py`, predefinito) e quello storico
 ottobre-dicembre (35 passi). Ogni passo comincia dal comando di menu; il pulsante PDF della finestra (o
 `/esercizio/<codice>/documento.pdf`) scarica il documento con gli stessi passi, generato dalla stessa lista
 (`blueprints/esercizio/documento.py`, font DejaVu inclusi in `masterpayroll/fonts/`).
@@ -167,3 +167,14 @@ Community Association: questa è una riscrittura indipendente a scopo didattico.
 Bootstrap e Bootstrap Icons (MIT), PDF con ReportLab (BSD).
 
 © Maurizio Gustinicchi Consulting — materiale didattico.
+
+## Academy 5.0 — accesso e controllo operativo
+
+- Nuova pagina d'ingresso responsive con immagine originale e una sola azione di accesso.
+- Il gruppo paghe espone i controlli prima della chiusura: niente chiusura senza buste valide confermate, con duplicati, date incongruenti o righe mancanti. Una seconda generazione dello stesso dipendente nel lotto non crea duplicati.
+- Passaggi da lotto chiuso a F24, contabilità e AI Lab. I movimenti di rettifica nei registri F24 simulati conservano il segno.
+- Libro paga → Laboratorio UniEmens e 770: prospetti didattici su cedolini completati, dati previdenziali mensili e registri Erario annuali, indicazione mesi presenti; nessun tracciato ufficiale o invio. Due attività nuove nell'esercizio completo.
+- Isolamento dei controlli della guida per richiesta/ambiente e nessuna spunta manuale valida sui passi che richiedono un controllo dei dati. Non si azzerano le spunte o i dati esistenti: quelle non corroborate da dati non contano come completamento.
+- Il primo passo invita a proseguire dal punto raggiunto anziché ripristinare il lavoro.
+
+Non è un software abilitato a elaborare paghe reali. Multi-azienda su un unico account studio, tracciati telematici certificati e aggiornamento normativo dei parametri rimangono sviluppi separati.

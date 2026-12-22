@@ -5,6 +5,7 @@ controllando i dati dell'ambiente dell'allievo; le letture si confermano con «F
 Una cartella per attività: la finestra è in templates/esercizio/_pannello.html, inclusa da base.html.
 """
 from datetime import date
+from contextvars import ContextVar
 
 from flask import Response, abort, g, redirect, render_template, request, session, url_for
 from flask_login import current_user
@@ -21,11 +22,11 @@ TITOLO = "Paghe da ottobre a dicembre 2026, passo passo"
 
 
 # ── aiuti per i controlli: si cercano i dati per dipendente (matricola) e periodo, non per nome del gruppo ──
-_W = {"ws": None}   # ambiente che si sta controllando (anche quello di un allievo, dall'area docente)
+_W = ContextVar("guida_workspace")  # isolato per richiesta/thread, anche durante assistenza docente
 
 
 def _q(model):
-    return model.query.filter_by(workspace_id=_W["ws"].id)
+    return model.query.filter_by(workspace_id=_W.get().id)
 
 
 def _emp(matr):
@@ -88,7 +89,7 @@ def _corso(matr, categoria, dal):
     e = _emp(matr)
     if not e:
         return False
-    return (CorsoPartecipante.query.join(Corso).filter(Corso.workspace_id == _W["ws"].id, Corso.categoria == categoria,
+    return (CorsoPartecipante.query.join(Corso).filter(Corso.workspace_id == _W.get().id, Corso.categoria == categoria,
                                                        Corso.data_inizio == dal, CorsoPartecipante.employee_id == e.id,
                                                        CorsoPartecipante.esito == "superato").first() is not None)
 
@@ -114,10 +115,10 @@ def passo(pid, cap, titolo, ep, campi, attesa="", nota="", check=None, args=None
 C1, C2, C3, C4, C5, C6, C7 = ("1 · Si comincia", "2 · Le assenze di ottobre", "3 · Le buste di ottobre",
                               "4 · Dopo le paghe di ottobre", "5 · Novembre: una trasformazione e una cessazione",
                               "6 · Dicembre: tredicesima e conguaglio", "7 · Fine anno")
-passo("pulito", C1, "Parti da un ambiente pulito", "cruscotto.dashboard",
-      [("Se hai già lavorato", "in fondo al Cruscotto scrivi RIPRISTINA e premi «Ripristina l'ambiente»"),
-       ("Dopo il ripristino", "c'è solo il gruppo di settembre 2026, già confermato")],
-      nota="Il ripristino cancella solo il TUO ambiente. L'esercizio si può rifare da capo quante volte vuoi.")
+passo("pulito", C1, "Controlla l'ambiente di partenza", "cruscotto.dashboard",
+      [("Nuovo allievo", "nel Cruscotto trovi il gruppo di settembre 2026 già confermato"),
+       ("Se hai già lavorato", "NON ripristinare: continua dal primo passo non completato")],
+      nota="Il ripristino elimina il lavoro già fatto. Usalo solo se hai deciso di rifare l'esercizio da zero con il docente.")
 passo("leggi-settembre", C1, "Leggi una busta di settembre", "buste_paga.payslips",
       [("Apri", "la busta di Rossi Laura di settembre 2026"), ("Tab «Calcolo stipendio»", "segui le righe dall'alto: paga base, lordo, INPS, IRPEF, netto")],
       nota="Le trattenute sono NEGATIVE, come in Odoo: il netto è la somma delle righe.")
@@ -268,20 +269,24 @@ passo("consegna", C7, "Hai finito: avvisa il docente", "cruscotto.esercitazioni"
 
 def stato_passi(ws, codice=CODICE):
     """Stato di ogni passo per l'ambiente: 'auto' fatto dai dati, 'mano' spuntato, '' da fare."""
-    _W["ws"] = ws
-    passi = ESERCIZI[codice]["passi"]
-    spunte = {s.passo for s in EsercizioSpunta.query.filter_by(workspace_id=ws.id, esercizio=codice)}
-    out = []
-    for p in passi:
-        if p["check"] is not None:
-            try:
-                fatto = bool(p["check"]())
-            except Exception:  # un dato strano non deve rompere la pagina
-                fatto = False
-            out.append("auto" if fatto else ("mano" if p["id"] in spunte else ""))
-        else:
-            out.append("mano" if p["id"] in spunte else "")
-    return out
+    token = _W.set(ws)
+    try:
+        passi = ESERCIZI[codice]["passi"]
+        spunte = {s.passo for s in EsercizioSpunta.query.filter_by(workspace_id=ws.id, esercizio=codice)}
+        out = []
+        for p in passi:
+            if p["check"] is not None:
+                try:
+                    fatto = bool(p["check"]())
+                except Exception:  # un dato strano non deve rompere la pagina
+                    fatto = False
+                # Non considerare completato un passo operativo se il dato non torna.
+                out.append("auto" if fatto else "")
+            else:
+                out.append("mano" if p["id"] in spunte else "")
+        return out
+    finally:
+        _W.reset(token)
 
 
 def attivo():
@@ -322,8 +327,11 @@ def spunta():
         abort(403)
     cod = attivo()
     pid = request.form.get("passo", "")
-    if pid not in {p["id"] for p in ESERCIZI[cod]["passi"]}:
+    passo_corrente = next((p for p in ESERCIZI[cod]["passi"] if p["id"] == pid), None)
+    if passo_corrente is None:
         abort(404)
+    if passo_corrente["check"] is not None and request.form.get("azione") != "annulla":
+        abort(400, "Questo passo si completa con la verifica dei dati del gestionale.")
     rec = EsercizioSpunta.query.filter_by(workspace_id=g.ws.id, esercizio=cod, passo=pid).first()
     if request.form.get("azione") == "annulla":
         if rec:

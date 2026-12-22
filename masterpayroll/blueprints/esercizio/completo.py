@@ -3,7 +3,7 @@
 Stessa struttura dei passi dell'esercizio «ottobre-dicembre» (vedi __init__.py): la finestra a destra e il documento PDF
 scaricabile leggono questa stessa lista, quindi dicono sempre le stesse cose. Ogni passo comincia con il comando di menu
 («Menu») e indica campi e pulsanti con i nomi che si vedono sullo schermo.
-Si parte da un ambiente ripristinato; il nuovo assunto (matricola 0009) entra in tutte le buste da ottobre in poi.
+Si parte da un ambiente didattico iniziale; il nuovo assunto (matricola 0009) entra in tutte le buste da ottobre in poi.
 """
 import json
 from datetime import date
@@ -60,11 +60,11 @@ C1, C2, C3, C4, C5, C6 = ("1 · Si comincia", "2 · Un nuovo assunto", "3 · Le 
                           "4 · Il controllo del costo del personale", "5 · Novembre con l'AI Lab", "6 · Dicembre e fine anno")
 
 # ------------------------------------------------------------------------------------------------ 1 · Si comincia
-passo("pulito", C1, "Parti da un ambiente pulito", "cruscotto.dashboard",
+passo("pulito", C1, "Controlla l'ambiente di partenza", "cruscotto.dashboard",
       [("Menu", "clic sul logo MasterPayroll Academy (Cruscotto)"),
-       ("In fondo alla pagina", "nella casella scrivi RIPRISTINA"), ("Pulsante", "Ripristina l'ambiente"),
-       ("Dopo il ripristino", "8 dipendenti e il gruppo di settembre 2026 già confermato")],
-      nota="Il ripristino cancella solo il TUO ambiente. Questo esercizio si fa dall'inizio alla fine nell'ordine dei passi.")
+       ("Prima di iniziare", "8 dipendenti e gruppo di settembre 2026 già confermato per un nuovo allievo"),
+       ("Se hai già lavorato", "NON ripristinare: riprendi il primo passo non completato")],
+      nota="Il ripristino cancella i tuoi dati. Usalo solo se vuoi ricominciare da zero e hai concordato il ripristino con il docente.")
 passo("tabelle", C1, "Leggi le tabelle del CCNL: livelli e minimi", "impostazioni.tabelle",
       [("Menu", "Configurazione → Parametri, IRPEF, livelli CCNL, azienda"),
        ("Sezione «Livelli CCNL»", "trova il livello C1 «Operaio qualificato»: minimo 2.000 €, scatto 24,50 €"),
@@ -268,6 +268,20 @@ passo("scadenzario", C6, "Controlla lo scadenzario del personale al 31 dicembre"
 passo("ai-regole", C6, "AI Lab 6 · Regole e rischi dell'AI sui dati dei lavoratori", "ai.regole",
       [("Menu", "AI Lab → 6. Regole e rischi"), ("Leggi", "la lezione: AI Act, GDPR, art. 4 dello Statuto, L. 132/2025"),
        ("Esercitazione", "10 domande → «Verifica» (almeno 8 giuste)")], check=lambda: _esito("regole"))
+passo("previdenza-lab", C6, "Riconcilia i dati previdenziali di ottobre (UniEmens simulato)", "f24.adempimenti_lab",
+      [("Menu", "Libro paga → Laboratorio UniEmens e 770"),
+       ("Periodo", "2026, Ottobre → Calcola riepiloghi"),
+       ("Controlla", "imponibile di ogni dipendente, contributi del dipendente e dell'azienda"),
+       ("Confronto", "saldo previdenziale teorico e F24 dello stesso mese"),
+       ("Verifica", "la malattia di Moretti deve ridurre il saldo per le indennità anticipate")],
+      nota="Non si genera né si invia il tracciato UniEmens ufficiale: esercizio di controllo delle fonti.",
+      args={"anno": 2026, "mese": 10})
+passo("ritenute-lab", C6, "Controlla i registri annuali delle ritenute (770 simulato)", "f24.adempimenti_lab",
+      [("Menu", "Libro paga → Laboratorio UniEmens e 770"), ("Periodo", "2026, Dicembre → Calcola riepiloghi"), ("Sezione 2", "leggi i registri e i mesi effettivamente elaborati"),
+       ("Verifica", "i conguagli e le note di credito possono ridurre il debito; confronta il riepilogo con CU e prima nota"),
+       ("Spiega", "perché le buste di settembre-dicembre non bastano a produrre una dichiarazione annuale completa")],
+      nota="Nessun modello 770 ufficiale e nessun invio. I progressivi importati e i versamenti effettivi richiedono controlli distinti.",
+      args={"anno": 2026, "mese": 12})
 passo("consegna", C6, "Hai finito: avvisa il docente", "cruscotto.esercitazioni",
       [("Menu", "Academy → Esercitazioni"), ("Cosa", "segna come svolta l'esercitazione e scrivi una nota: quale anomalia "
                                                     "ti ha sorpreso e quale laboratorio useresti in un vero ufficio paghe?")])

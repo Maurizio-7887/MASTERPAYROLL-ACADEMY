@@ -3,7 +3,7 @@ che brilla e nel riquadro del passo. Chiave = id del passo (vale per tutti gli e
 
 SPIEGAZIONI = {
     # ── si comincia ──
-    "pulito": "PARTIAMO DA UN AMBIENTE PULITO. Così i numeri che vedrai sono gli stessi della traccia: il ripristino tocca solo il tuo ambiente.",
+    "pulito": "CONTROLLIAMO L'AMBIENTE DI PARTENZA. Se hai già svolto parte del lavoro, non cancellarlo: continua dal primo passo non completato.",
     "leggi-settembre": "IMPARIAMO A LEGGERE UNA BUSTA PAGA. Dall'alto: paga base, lordo, contributi INPS, IRPEF e netto. Le trattenute sono negative: il netto è la somma delle righe.",
     "tabelle": "GUARDIAMO LE REGOLE DEL CONTRATTO. Il CCNL fissa livelli e minimi: la paga base di ogni dipendente parte da qui.",
     "ai-panoramica": "CONOSCIAMO L'AI LAB. Sei laboratori in cui l'intelligenza artificiale aiuta l'ufficio paghe; tutto funziona anche senza un modello linguistico.",

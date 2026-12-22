@@ -112,3 +112,21 @@ textarea.code { min-height: 6rem; tab-size: 4; }
 @media (max-width: 1199.98px) { .guida { top: auto; height: 50vh; width: 100%; border-left: 0; border-top: 3px solid var(--mp-oro); }
   body.con-guida { padding-bottom: 50vh; } }
 @media print { .guida, .guida-apri { display: none !important; } body.con-guida { padding-right: 0; } }
+
+/* Accesso Master Campus, con fotografia locale e layout responsive. */
+.mp-academy-access{min-height:calc(100vh - 65px);display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:stretch;border-radius:16px;overflow:hidden;background:#eaf0f4;color:#17283b}
+.mp-academy-hero{position:relative;min-height:530px;display:flex;align-items:center;padding:clamp(28px,5vw,80px);background:#102336 url('accesso-payroll.webp') center center/cover no-repeat;color:white}
+.mp-academy-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,19,34,.97) 0%,rgba(8,19,34,.85) 32%,rgba(8,19,34,.10) 100%)}
+.mp-academy-intro{position:relative;max-width:520px}
+.mp-academy-brand{font-size:12px;letter-spacing:.13em;font-weight:800;color:#137c82;margin-bottom:14px}
+.mp-academy-intro .mp-academy-brand{color:#8ce3df}
+.mp-academy-intro h1{font-size:clamp(34px,4vw,60px);line-height:1.04;font-weight:750;margin:16px 0}
+.mp-academy-intro h1 span{display:block;color:#8ce3df}
+.mp-academy-intro p:not(.mp-academy-brand){font-size:18px;max-width:420px;line-height:1.55}
+.mp-academy-intro ul{padding-left:20px;line-height:1.9;font-weight:600;max-width:420px}
+.mp-academy-login{align-self:center;justify-self:center;width:calc(100% - 48px);max-width:420px;padding:32px;margin:24px;background:white;color:#17283b;border-color:#dde4ec;box-shadow:0 12px 40px #10233612}
+.mp-academy-login h2{font-size:25px;margin-bottom:24px}
+.mp-academy-login input{min-height:42px}
+.mp-academy-login .btn{background:#16485d;border-color:#16485d;padding:12px}
+.mp-academy-login .btn:hover{background:#137c82}
+@media(max-width:800px){.mp-academy-access{grid-template-columns:1fr}.mp-academy-hero{min-height:380px;padding:28px;background-position:65% center}.mp-academy-login{margin:22px auto 36px}.mp-academy-intro p:not(.mp-academy-brand){font-size:15px}.mp-academy-intro ul{font-size:13px}}
