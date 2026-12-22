@@ -60,7 +60,7 @@
     <form method="dialog"><button type="submit" class="btn btn-primary">Iniziamo il capitolo</button></form></div>
 </dialog>
 <script type="application/json" id="virgilio-introduzioni">{{ guida.introduzioni|tojson }}</script>
-<button type="button" id="guida-apri" class="btn btn-warning guida-apri" hidden><i class="bi bi-signpost-split"></i> Esercizio {{ guida.fatti }}/{{ guida.totale }}</button>
+<button type="button" id="guida-apri" style="max-width:calc(100vw - 24px);white-space:normal;overflow-wrap:anywhere" class="btn btn-warning guida-apri" hidden><i class="bi bi-signpost-split"></i> Virgilio · <span class="guida-passo-compatto">Passo {{ guida.corrente + 1 }}</span> · {{ guida.fatti }}/{{ guida.totale }}</button>
 <script>
 (function () {
   var box = document.getElementById('guida'), apri = document.getElementById('guida-apri');
@@ -85,6 +85,7 @@
     pos = Math.max(0, Math.min(passi.length - 1, i));
     passi.forEach(function (p, k) { p.hidden = k !== pos; });
     sel.value = pos; box.querySelector('.guida-n').textContent = pos + 1;
+    apri.querySelector('.guida-passo-compatto').textContent = (pos + 1) + '. ' + passi[pos].dataset.titolo;
     if (!box.hidden) presenta(passi[pos].dataset.cap, false);
     try { sessionStorage.setItem(K + '-pos', pos); sessionStorage.setItem(K + '-corr', corr); } catch (e) {}
   }
@@ -98,7 +99,8 @@
   box.querySelector('.guida-succ').addEventListener('click', function () { mostra(pos + 1); });
   box.querySelector('.guida-chiudi').addEventListener('click', function () { aperta(false); });
   apri.addEventListener('click', function () { aperta(true); });
-  var ap = '1'; try { ap = localStorage.getItem(K + '-aperta') || '1'; } catch (e) {}
+  var mobile = matchMedia('(max-width: 991px)').matches;
+  var ap = mobile ? '0' : '1'; try { if (!mobile) ap = localStorage.getItem(K + '-aperta') || '1'; } catch (e) {}
   box.querySelectorAll('.virgilio-intro-apri').forEach(function (b) { b.addEventListener('click', function () { presenta(passi[pos].dataset.cap, true); }); });
   pos = Math.max(0, Math.min(passi.length - 1, Number.isFinite(pos) ? pos : corr));
   aperta(ap === '1'); mostra(pos);
