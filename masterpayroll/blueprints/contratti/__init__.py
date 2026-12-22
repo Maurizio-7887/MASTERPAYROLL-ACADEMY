@@ -43,6 +43,8 @@ def contract(con_id=None):
         if c and action in ("open", "close", "cancel", "draft"):
             old = c.state
             if action == "open":
+                if not c.resource_calendar:
+                    raise payroll.UserError("Seleziona un orario di lavoro prima di attivare il contratto.")
                 others = [x for x in c.employee.contract_ids if x.id != c.id and x.state == "open"
                           and x.is_overlapping_period(c.date_start, c.date_end or date(9999, 12, 31))]
                 if others:
@@ -91,6 +93,8 @@ def contract(con_id=None):
         c.schedule_pay = f_str("schedule_pay", "monthly")
         cid = f_id("resource_calendar_id")
         c.resource_calendar = ws_get(ResourceCalendar, cid) if cid else None
+        if c.state == "open" and not c.resource_calendar:
+            raise payroll.UserError("Un contratto in corso deve avere un orario di lavoro.")
         c.ccnl, c.notes = f_str("ccnl"), f_text("notes")
         c.name = f_str("name") or f"{c.employee.name} - {c.contract_type} {c.livello.codice if c.livello else ''}"
         db.session.flush()
