@@ -144,3 +144,10 @@ img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:
 
 @media(min-width:992px) and (max-width:1450px){.mp-nav .nav-link{font-size:.77rem;padding-inline:.35rem!important}.mp-nav .navbar-brand{font-size:1rem}.mp-nav .navbar-collapse{flex-wrap:wrap}.mp-nav .navbar-nav{flex-wrap:wrap}}
 @media(max-width:768px){.table-responsive{max-width:100%;overflow-x:auto}.o-sheet,.o-content{min-width:0;max-width:100%}.o-sheet table{display:block;max-width:100%;overflow-x:auto}}
+
+/* Telefono e tablet: nessuna pagina più larga dello schermo; le tabelle scorrono dentro la loro cornice. */
+@media (max-width: 991px) {
+  form.d-flex { flex-wrap: wrap; }
+  .card, .o-sheet, .o-list, [class*="col-"] { min-width: 0; }
+  .card > table, .card-body > table, .o-sheet > table, .o-list > table { display: block; max-width: 100%; overflow-x: auto; }
+}

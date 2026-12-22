@@ -7,11 +7,11 @@ Una cartella per attività: la finestra è in templates/esercizio/_pannello.html
 from datetime import date
 from contextvars import ContextVar
 
-from flask import Response, abort, g, redirect, render_template, request, session, url_for
+from flask import Response, abort, flash, g, redirect, render_template, request, session, url_for
 from flask_login import current_user
 
 from ...models import (Cessazione, Contabilizzazione, Contract, Corso, CorsoPartecipante, Employee, EsercizioSpunta,
-                       Leave, LeaveType, Payslip, PayslipRun, PraticaIndennita, VisitaMedica, db)
+                       Leave, LeaveType, Payslip, PayslipRun, PraticaIndennita, SalaryRule, VisitaMedica, db)
 from ..comune import area
 from .spiegazioni import SPIEGAZIONI
 
@@ -374,6 +374,15 @@ def spunta():
         if rec:
             db.session.delete(rec)
     elif not rec:
+        if passo_corrente.get("domanda"):
+            token = _W.set(g.ws)
+            try:
+                ok, messaggio = passo_corrente["domanda"](request.form.get("risposta"))
+            finally:
+                _W.reset(token)
+            flash(messaggio, "success" if ok else "warning")
+            if not ok:
+                return redirect(request.form.get("torna") or request.referrer or url_for("cruscotto.dashboard"))
         db.session.add(EsercizioSpunta(workspace_id=g.ws.id, esercizio=cod, passo=pid))
     db.session.commit()
     return redirect(request.form.get("torna") or request.referrer or url_for("cruscotto.dashboard"))
@@ -409,19 +418,44 @@ from . import completo  # noqa: E402  (usa gli aiuti definiti sopra)
 
 ESERCIZI = {completo.CODICE: {"titolo": completo.TITOLO, "passi": completo.P},
             CODICE: {"titolo": TITOLO, "passi": P}}
-def _app_calcolato():
-    # Il laboratorio richiede un confronto nello stesso mese, ancora in revisione.
-    slips = [s for s in _q(Payslip)
-             if s.contract and s.struct and s.struct.code == "IT_ORD"
-             and s.date_from >= date(2026, 10, 1) and s.state == "verify"
+def _confronti_apprendista():
+    """[(busta apprendista, trattenuta all'aliquota ordinaria, risparmio)] nei mesi con almeno una busta ordinaria.
+    Valgono le buste in revisione e quelle confermate: confermare non deve far perdere il passo."""
+    slips = [s for s in _q(Payslip) if s.contract and s.struct and s.struct.code == "IT_ORD"
+             and s.date_from >= date(2026, 10, 1) and s.state in ("verify", "done")
              and not s.credit_note and s.get_salary_line_total("IMP_PREV") > 0]
-    def aliquota(s):
-        return abs(s.get_salary_line_total("INPS_DIP")) / s.get_salary_line_total("IMP_PREV")
-    return any(abs(aliquota(a) - .0584) < .001
-               and any(b.contract.contract_type != "apprendistato"
-                       and b.date_from == a.date_from and b.date_to == a.date_to
-                       and aliquota(b) > aliquota(a) + .001 for b in slips)
-               for a in slips if a.contract.contract_type == "apprendistato")
+    regola = _q(SalaryRule).filter_by(code="INPS_DIP").first()
+    ordinaria = abs(regola.amount_percentage) / 100 if regola else 0
+    out = []
+    for a in slips:
+        if a.contract.contract_type != "apprendistato":
+            continue
+        if not any(b.contract.contract_type != "apprendistato" and b.date_from == a.date_from for b in slips):
+            continue
+        intera = round(a.get_salary_line_total("IMP_PREV") * ordinaria + 1e-9, 2)
+        out.append((a, ordinaria, intera, round(intera - abs(a.get_salary_line_total("INPS_DIP")), 2)))
+    return out
+
+
+def _risposta_apprendista(testo):
+    """Il passo chiede un confronto vero: non si completa svolgendo soltanto l'esercizio principale."""
+    casi = _confronti_apprendista()
+    if not casi:
+        return False, ("Prima calcola, per lo stesso mese da ottobre 2026 in avanti, la busta dell'apprendista (Conti) e "
+                       "quella di un dipendente ordinario: senza le due buste non c'è niente da confrontare.")
+    try:
+        valore = float(str(testo or "").replace("€", "").replace(" ", "").replace(",", "."))
+    except ValueError:
+        valore = float("nan")
+    if any(abs(valore - c[3]) <= .05 for c in casi):
+        return True, ("Esatto. L'apprendista versa il 5,84% invece dell'aliquota ordinaria: trattenuta più bassa, quindi "
+                      "netto più alto a parità di lordo. È l'agevolazione che la legge riconosce a chi si sta formando.")
+    a, ordinaria, intera, _ = casi[-1]
+    def it(x):
+        return f"{x:.2f}".replace(".", ",")
+    return False, (f"Non torna ancora. Apri la busta di {a.employee.name} e leggi due righe: IMP_PREV (l'imponibile) e INPS_DIP "
+                   f"(la trattenuta). Con l'aliquota ordinaria del {it(ordinaria * 100)}% la trattenuta sarebbe "
+                   f"{it(intera)} €. Togli da questo importo la trattenuta che leggi in busta: il risultato è il risparmio da scrivere.")
 
 
 def _indennita_calcolata(codice, codice_riga, importo):
@@ -429,7 +463,7 @@ def _indennita_calcolata(codice, codice_riga, importo):
         lv = _q(Leave).filter_by(id=pratica.leave_id).first()
         if not lv or lv.holiday_status.code!=codice or lv.state!="validate":
             continue
-        for s in _q(Payslip).filter_by(employee_id=lv.employee_id, state="verify"):
+        for s in _q(Payslip).filter_by(employee_id=lv.employee_id, credit_note=False).filter(Payslip.state.in_(("verify", "done"))):
             if s.date_from <= pratica.mese <= s.date_to and abs(s.get_salary_line_total(codice_riga)-importo)<.02:
                 return True
     return False
@@ -445,8 +479,15 @@ def _lab_passo(pid,titolo,ep,campi,check,attesa):
 
 
 ESERCIZI["laboratorio-specialistico"]={"titolo":"Laboratorio specialistico: apprendistato, indennità e adempimenti", "passi":[
-    _lab_passo("app","Apprendistato: elabora un nuovo mese","buste_paga.payslips",
-        [("Periodo","Un mese da ottobre 2026 in avanti non confermato"),("Dipendente","Apprendista"),("Calcola","Lascia in revisione sia il cedolino apprendista sia quello ordinario di un altro dipendente nello stesso mese; confronta aliquote INPS, netto e costo")],_app_calcolato,"Due cedolini dello stesso mese in revisione: apprendista con aliquota INPS 5,84% e dipendente ordinario con aliquota superiore."),
+    dict(_lab_passo("app","Apprendistato: confronta l'aliquota INPS","buste_paga.payslips",
+        [("Periodo","Un mese da ottobre 2026 in avanti"),
+         ("Buste da calcolare","Conti (apprendista) e un dipendente ordinario, per esempio Bianchi"),
+         ("Nella busta di Conti leggi","IMP_PREV, cioè l'imponibile, e INPS_DIP, cioè la trattenuta"),
+         ("Calcola","IMP_PREV × 9,19% (aliquota ordinaria) meno la trattenuta di Conti"),
+         ("Scrivi qui sotto","Il risparmio in euro, per esempio 12,34")],
+        None,"La trattenuta dell'apprendista è il 5,84% dell'imponibile, più bassa di quella ordinaria."),
+        nota="Vanno bene sia le buste in revisione sia quelle già confermate.",
+        domanda=_risposta_apprendista, etichetta="Risparmio INPS dell'apprendista in €"),
     _lab_passo("inf","Infortunio: indennità diretta","assenze.leaves",
         [("Assenza","6 giorni interi in un mese futuro"),("Pratica","RMG 100 €, carenza 60%, integrazione 0%"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("INF","INF_INAIL",120),"Riga informativa INAIL 120 €."),
     _lab_passo("cong","Congedo parentale: indennità anticipata","assenze.leaves",

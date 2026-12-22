@@ -88,9 +88,9 @@
       if (primo) { bers = primo.el; ora = '✍️ ' + primo.testo; }
       else if (pp.pulsanti.length) { bers = pp.pulsanti[0].el; ora = '👉 ' + pp.pulsanti[0].testo; }
       else {
-        var letto = sez.querySelector('button[value=fatto]');
-        bers = letto || sez.querySelector('.guida-campi');
-        ora = letto ? '👀 Segui le indicazioni nella finestra a destra, poi premi <b>«Fatto: ho letto»</b>.' : '👀 Segui le indicazioni di questa tabella, una riga alla volta: il passo si spunta da solo quando è fatto.';
+        var letto = sez.querySelector('button[value=fatto]'), domanda = sez.querySelector('input[name=risposta]');
+        bers = (domanda && !domanda.value.trim() ? domanda : letto) || sez.querySelector('.guida-campi');
+        ora = domanda ? '✍️ Fai il confronto descritto nella tabella, scrivi il risultato in euro e premi <b>«Controlla»</b>.' : letto ? '👀 Segui le indicazioni nella finestra a destra, poi premi <b>«Fatto: ho letto»</b>.' : '👀 Segui le indicazioni di questa tabella, una riga alla volta: il passo si spunta da solo quando è fatto.';
       }
     }
     if (!bers || !(bers.offsetParent !== null)) return spegni();

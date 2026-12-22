@@ -111,6 +111,7 @@ def pdf_esercizio(es, ws=None, url_for=None):
         if p.get("nota"):
             blocco += [Spacer(1, 1 * mm), Paragraph(f"Nota: {_esc(p['nota'])}", st["nota"])]
         tipo = ("Operazione: si spunta da sola quando i dati sono giusti." if p["check"] is not None
+                else "Domanda: scrivi il risultato nella finestra e premi «Controlla»." if p.get("domanda")
                 else "Lettura: quando hai finito premi «Fatto: ho letto» nella finestra.")
         blocco += [Spacer(1, 1 * mm), Paragraph(f"<font color='#777777'>{tipo}</font>", st["pv"]), Spacer(1, 4.5 * mm)]
         s.append(KeepTogether(blocco))

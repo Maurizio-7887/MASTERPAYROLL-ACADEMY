@@ -3,16 +3,18 @@
 {% block corpo %}
 {% if not an.vuoto %}
 {% set mx = (an.reparti|map(attribute='costo')|max) or 1 %}
-{% set mxh = (an.reparti|selectattr('costo_orario_effettivo')|map(attribute='costo_orario_effettivo')|list|max) if an.reparti|selectattr('costo_orario_effettivo')|list else 1 %}
-{% if an.reparti|rejectattr("costo_orario_effettivo")|list %}<div class="alert alert-warning small">Per alcuni reparti il costo orario non è disponibile: verifica gli orari contrattuali e le ore lavorate. I costi complessivi restano visibili.</div>{% endif %}
+{% set con_costo = an.reparti|rejectattr('costo_orario_effettivo', 'none')|list %}
+{% set senza_costo = an.reparti|selectattr('costo_orario_effettivo', 'none')|list %}
+{% set mxh = (con_costo|map(attribute='costo_orario_effettivo')|max if con_costo else 0) or 1 %}
+{% if senza_costo %}<div class="alert alert-warning small"><b>Costo orario non calcolabile per: {{ senza_costo|map(attribute='reparto')|map('default', 'senza reparto', true)|join(', ') }}.</b> Mancano le ore lavorate: di solito il contratto non ha l'orario di lavoro. Apri il contratto, scegli l'orario e ricalcola la busta. Il costo complessivo qui sotto resta comunque corretto.</div>{% endif %}
 <div class="row g-3">
   <div class="col-lg-6"><div class="card h-100"><div class="card-header">Dove va il costo del personale</div><div class="card-body">
     {% for r in an.reparti %}<div class="mb-2"><div class="d-flex justify-content-between small"><span>{{ r.reparto }} <span class="text-muted">· {{ r.fte|num(2) }} FTE</span></span><span>€ {{ r.costo|euro(0) }} · {{ pct(r.costo / t.costo if t.costo else none) }}</span></div>
       <div class="progress" style="height:10px"><div class="progress-bar" style="width:{{ (r.costo / mx * 100)|round(1) }}%"></div></div></div>{% endfor %}
   </div></div></div>
   <div class="col-lg-6"><div class="card h-100"><div class="card-header">Costo orario effettivo per reparto</div><div class="card-body">
-    {% for r in an.reparti|selectattr('costo_orario_effettivo')|sort(attribute='costo_orario_effettivo', reverse=True) %}{% if r.costo_orario_effettivo %}<div class="mb-2"><div class="d-flex justify-content-between small"><span>{{ r.reparto }}</span><span class="fw-semibold">€ {{ r.costo_orario_effettivo|euro }}/h</span></div>
-      <div class="progress" style="height:10px"><div class="progress-bar bg-warning" style="width:{{ (r.costo_orario_effettivo / mxh * 100)|round(1) }}%"></div></div></div>{% endif %}{% endfor %}
+    {% for r in con_costo|sort(attribute='costo_orario_effettivo', reverse=True) %}<div class="mb-2"><div class="d-flex justify-content-between small"><span>{{ r.reparto }}</span><span class="fw-semibold">€ {{ r.costo_orario_effettivo|euro }}/h</span></div>
+      <div class="progress" style="height:10px"><div class="progress-bar bg-warning" style="width:{{ (r.costo_orario_effettivo / mxh * 100)|round(1) }}%"></div></div></div>{% endfor %}
   </div></div></div>
 </div>
 <div class="o-list table-responsive mt-3"><table class="table table-sm">

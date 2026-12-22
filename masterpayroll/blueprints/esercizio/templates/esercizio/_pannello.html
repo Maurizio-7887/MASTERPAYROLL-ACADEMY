@@ -40,6 +40,9 @@
             <input type="hidden" name="torna" value="{{ request.full_path }}">
             {% if p.stato %}<span class="text-success fw-semibold me-2"><i class="bi bi-check-circle-fill"></i> Fatto</span>
               <button class="btn btn-sm btn-link p-0" name="azione" value="annulla">annulla</button>
+            {% elif p.etichetta %}<label class="form-label small fw-semibold mb-1" for="risposta-{{ p.id }}">{{ p.etichetta }}</label>
+              <div class="d-flex gap-2"><input id="risposta-{{ p.id }}" name="risposta" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" required>
+              <button class="btn btn-sm btn-success" name="azione" value="fatto"><i class="bi bi-check2"></i> Controlla</button></div>
             {% else %}<button class="btn btn-sm btn-success" name="azione" value="fatto"><i class="bi bi-check2"></i> Fatto: ho letto</button>{% endif %}
           </form>
         {% endif %}

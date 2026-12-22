@@ -146,6 +146,15 @@ def test_dipendente_familiare_contratto(docente, ws):
     assert con.state == "draft" and con.wage == 2110
     docente.post(f"/contracts/{con.id}", data={"action": "open"})
     db.session.expire_all()
+    assert db.session.get(Contract, con.id).state == "draft"  # senza orario non si attiva
+    from masterpayroll.models import ResourceCalendar
+    cal = ResourceCalendar.query.filter_by(workspace_id=ws.id).first()
+    emp = db.session.get(Employee, emp.id)
+    emp.resource_calendar = cal
+    db.session.commit()
+    docente.post(f"/contracts/{con.id}", data={"action": "open"})  # vale l'orario della scheda dipendente
+    db.session.expire_all()
+    assert db.session.get(Contract, con.id).resource_calendar_id == cal.id
     assert db.session.get(Contract, con.id).state == "open"
     r = docente.post("/payslips/new", data={"employee_id": emp.id, "date_from": "2026-10-01", "date_to": "2026-10-31"})
     sid = _id(r)
