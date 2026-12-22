@@ -174,18 +174,38 @@ def _load_user(user_id):
 
 
 def ensure_workspace(user):
-    """Crea e popola l'ambiente dell'utente al primo accesso."""
+    """Crea e aggiorna l'ambiente senza inizializzazioni concorrenti in PostgreSQL."""
     from .models import Parametro
-    from .seed import seed_workspace
-    ws = user.workspace
+    from .seed import seed_workspace, upgrade_workspace
+    from .payroll import blocca_workspace
+    from sqlalchemy import text
+
+    uid = user.id
+    codici = ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3")
+
+    def completo(ws):
+        return ws is not None and all(
+            Parametro.query.filter_by(workspace_id=ws.id, codice=k).first() is not None
+            for k in codici)
+
+    ws = Workspace.query.filter_by(owner_id=uid).first()
+    if completo(ws):
+        return ws
+
+    # Namespace distinto: protegge anche il primo accesso, quando ws.id non esiste.
+    if db.session.get_bind().dialect.name == "postgresql":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:ns, :uid)"),
+                           {"ns": 901649, "uid": uid})
+    ws = Workspace.query.filter_by(owner_id=uid).populate_existing().first()
     if ws is None:
         ws = Workspace(owner=user)
         db.session.add(ws)
-        db.session.commit()
+        db.session.flush()  # nessun commit prima del seed: il lock resta acquisito
+    blocca_workspace(ws.id)
     if not Parametro.query.filter_by(workspace_id=ws.id).first():
         seed_workspace(ws)
-    elif any(not Parametro.query.filter_by(workspace_id=ws.id, codice=k).first()
-             for k in ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3")):
-        from .seed import upgrade_workspace
-        upgrade_workspace(ws)  # ambiente creato con una versione precedente: si aggiunge ciò che manca
+    elif not completo(ws):
+        upgrade_workspace(ws)
+    else:
+        db.session.commit()  # rilascia i lock dopo il ricontrollo
     return ws
