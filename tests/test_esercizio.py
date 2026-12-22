@@ -224,3 +224,22 @@ def test_ambiente_vecchio_si_aggiorna(app):
     assert EmployeeCalendar.query.filter_by(workspace_id=ws.id).count() == 8
     assert VisitaMedica.query.filter_by(workspace_id=ws.id).count() == 7
     assert Payslip.query.filter_by(workspace_id=ws.id).count() == 8
+
+
+def test_virgilio_presenta_tutti_i_capitoli(docente):
+    import json
+    import re
+    from masterpayroll.blueprints.esercizio import ESERCIZI, DEFAULT
+    from masterpayroll.blueprints.esercizio.virgilio import presentazioni
+    for codice, esercizio in ESERCIZI.items():
+        passi = esercizio['passi']
+        intro = presentazioni(passi, codice == DEFAULT)
+        assert set(intro) == {p['cap'] for p in passi}
+        assert all(d['titolo'] and d['testo'] and d['obiettivi'] and d['risultato'] for d in intro.values())
+        docente.post('/esercizio/scegli', data={'esercizio': codice})
+        html = docente.get('/').get_data(as_text=True)
+        assert 'id="virgilio-slide"' in html and 'Virgilio' in html
+        dati = json.loads(re.search(r'id="virgilio-introduzioni">(.*?)</script>', html, re.S).group(1))
+        assert dati == intro
+        assert html.count('class="guida-passo"') == len(passi)
+        assert html.count('Rivedi introduzione del capitolo') == len(passi)

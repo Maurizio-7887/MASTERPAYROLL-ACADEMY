@@ -72,7 +72,7 @@
 
   function spegni() { if (acceso) acceso.classList.remove('gl-brilla'); acceso = null; bolla.hidden = true; }
   function aggiorna() {
-    if (spento || box.hidden) return spegni();
+    if (spento || box.hidden || document.querySelector('#virgilio-slide[open]')) return spegni();
     var pos = window.__guidaPos ? window.__guidaPos() : 0, sez = box.querySelector('.guida-passo[data-i="' + pos + '"]');
     if (!sez) return spegni();
     if (pos !== ultimoPasso) { ultimoPasso = pos; toccati = new WeakSet(); }

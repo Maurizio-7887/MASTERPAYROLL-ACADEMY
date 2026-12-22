@@ -1,7 +1,7 @@
 {# Finestra dell'esercizio guidato, a destra di ogni pagina: un'azione alla volta. #}
-<aside id="guida" class="guida" aria-label="Esercizio passo passo" data-corrente="{{ guida.corrente }}" data-codice="{{ guida.codice }}">
+<aside id="guida" class="guida" aria-label="Esercizio passo passo" data-corrente="{{ guida.corrente }}" data-codice="{{ guida.codice }}" data-spazio="{{ guida.spazio }}">
   <div class="guida-testa">
-    <div><div class="guida-titolo"><i class="bi bi-signpost-split"></i> Esercizio passo passo</div>
+    <div><div class="guida-titolo"><span class="virgilio-avatar" aria-hidden="true">V</span> Virgilio · il tuo tutor</div>
       <div class="guida-sotto">{{ guida.titolo }}</div></div>
     <button type="button" class="btn btn-sm btn-light guida-chiudi" title="Riduci la finestra" aria-label="Riduci la finestra"><i class="bi bi-dash-lg"></i></button>
   </div>
@@ -18,8 +18,9 @@
       {% for p in guida.passi %}<option value="{{ loop.index0 }}">{{ '✓' if p.stato else '○' }} {{ loop.index }}. {{ p.titolo }}</option>{% endfor %}
     </select>
     {% for p in guida.passi %}
-    <section class="guida-passo" data-i="{{ loop.index0 }}" data-qui="{{ 1 if p.qui else 0 }}" data-campi='{{ p.campi|tojson|forceescape }}' data-titolo="{{ p.titolo }}" data-perche="{{ p.perche }}" hidden>
+    <section class="guida-passo" data-i="{{ loop.index0 }}" data-cap="{{ p.cap }}" data-qui="{{ 1 if p.qui else 0 }}" data-campi='{{ p.campi|tojson|forceescape }}' data-titolo="{{ p.titolo }}" data-perche="{{ p.perche }}" hidden>
       <div class="guida-cap">{{ p.cap }}</div>
+      <button type="button" class="btn btn-sm btn-outline-secondary virgilio-intro-apri mb-2">Rivedi introduzione del capitolo</button>
       <h6 class="guida-h">{{ loop.index }}. {{ p.titolo }}</h6>
       {% if p.perche %}<div class="guida-stiamo"><span>📌 COSA STIAMO FACENDO</span>{{ p.perche }}</div>{% endif %}
       <div class="guida-dove">
@@ -52,22 +53,45 @@
     <button type="button" class="btn btn-sm btn-outline-secondary guida-succ" aria-label="Passo successivo"><i class="bi bi-chevron-right"></i></button>
   </div>
 </aside>
+<dialog id="virgilio-slide" class="virgilio-slide" aria-labelledby="virgilio-slide-titolo">
+  <div class="vi-header"><span class="virgilio-avatar" aria-hidden="true">V</span><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
+  <div class="vi-body"><p class="vi-cap"></p><h2 id="virgilio-slide-titolo"></h2><p class="vi-testo"></p>
+    <h3>Cosa faremo insieme</h3><ul class="vi-obiettivi"></ul><p class="vi-risultato"></p>
+    <form method="dialog"><button type="submit" class="btn btn-primary">Iniziamo il capitolo</button></form></div>
+</dialog>
+<script type="application/json" id="virgilio-introduzioni">{{ guida.introduzioni|tojson }}</script>
 <button type="button" id="guida-apri" class="btn btn-warning guida-apri" hidden><i class="bi bi-signpost-split"></i> Esercizio {{ guida.fatti }}/{{ guida.totale }}</button>
 <script>
 (function () {
   var box = document.getElementById('guida'), apri = document.getElementById('guida-apri');
   var passi = box.querySelectorAll('.guida-passo'), sel = box.querySelector('.guida-scelta');
-  var corr = +box.dataset.corrente, K = 'mp-guida-' + box.dataset.codice, pos = corr;
+  var corr = +box.dataset.corrente, K = 'mp-guida-' + box.dataset.spazio + '-' + box.dataset.codice, pos = corr;
+  var slide = document.getElementById('virgilio-slide'), intro = JSON.parse(document.getElementById('virgilio-introduzioni').textContent), viste = new Set();
+  function presenta(cap, forza) {
+    var d = intro[cap], key = K + '-intro-' + cap;
+    if (!d || !slide || typeof slide.showModal !== 'function') return;
+    if (!forza) { try { if (sessionStorage.getItem(key) === '1') return; } catch (e) {} if (viste.has(cap)) return; }
+    slide.querySelector('.vi-cap').textContent = cap;
+    slide.querySelector('h2').textContent = d.titolo;
+    slide.querySelector('.vi-testo').textContent = d.testo;
+    var ul = slide.querySelector('.vi-obiettivi'); ul.replaceChildren();
+    d.obiettivi.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+    slide.querySelector('.vi-risultato').textContent = d.risultato;
+    if (!slide.open) slide.showModal();
+    viste.add(cap); try { sessionStorage.setItem(key, '1'); } catch (e) {}
+  }
   try { if (sessionStorage.getItem(K + '-corr') === String(corr) && sessionStorage.getItem(K + '-pos') !== null) pos = +sessionStorage.getItem(K + '-pos'); } catch (e) {}
   function mostra(i) {
     pos = Math.max(0, Math.min(passi.length - 1, i));
     passi.forEach(function (p, k) { p.hidden = k !== pos; });
     sel.value = pos; box.querySelector('.guida-n').textContent = pos + 1;
+    if (!box.hidden) presenta(passi[pos].dataset.cap, false);
     try { sessionStorage.setItem(K + '-pos', pos); sessionStorage.setItem(K + '-corr', corr); } catch (e) {}
   }
   function aperta(si) {
     box.hidden = !si; apri.hidden = si; document.body.classList.toggle('con-guida', si);
     try { localStorage.setItem(K + '-aperta', si ? '1' : '0'); } catch (e) {}
+    if (si) presenta(passi[pos].dataset.cap, false);
   }
   sel.addEventListener('change', function () { mostra(+sel.value); });
   box.querySelector('.guida-prec').addEventListener('click', function () { mostra(pos - 1); });
@@ -75,7 +99,9 @@
   box.querySelector('.guida-chiudi').addEventListener('click', function () { aperta(false); });
   apri.addEventListener('click', function () { aperta(true); });
   var ap = '1'; try { ap = localStorage.getItem(K + '-aperta') || '1'; } catch (e) {}
-  mostra(pos); aperta(ap === '1');
+  box.querySelectorAll('.virgilio-intro-apri').forEach(function (b) { b.addEventListener('click', function () { presenta(passi[pos].dataset.cap, true); }); });
+  pos = Math.max(0, Math.min(passi.length - 1, Number.isFinite(pos) ? pos : corr));
+  aperta(ap === '1'); mostra(pos);
   window.__guidaPos = function () { return pos; };
 })();
 </script>

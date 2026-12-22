@@ -303,6 +303,8 @@ def _finestra():
     es = ESERCIZI[cod]
     stati = stato_passi(g.ws, cod)
     corrente = next((i for i, s in enumerate(stati) if not s), len(es["passi"]) - 1)
+    from .virgilio import presentazioni
+    introduzioni = presentazioni(es["passi"], cod == DEFAULT)
     passi = []
     for p, s in zip(es["passi"], stati):
         try:
@@ -313,7 +315,8 @@ def _finestra():
                           perche=SPIEGAZIONI.get(p["id"], "")))
     return {"guida": {"codice": cod, "titolo": es["titolo"], "passi": passi, "corrente": corrente,
                       "fatti": sum(1 for s in stati if s), "totale": len(passi),
-                      "esercizi": [(k, v["titolo"]) for k, v in ESERCIZI.items()]}}
+                      "esercizi": [(k, v["titolo"]) for k, v in ESERCIZI.items()],
+                      "introduzioni": introduzioni, "spazio": g.ws.id}}
 
 
 @bp.route("/esercizio")

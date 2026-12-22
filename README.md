@@ -178,3 +178,7 @@ Bootstrap e Bootstrap Icons (MIT), PDF con ReportLab (BSD).
 - Il primo passo invita a proseguire dal punto raggiunto anziché ripristinare il lavoro.
 
 Non è un software abilitato a elaborare paghe reali. Multi-azienda su un unico account studio, tracciati telematici certificati e aggiornamento normativo dei parametri rimangono sviluppi separati.
+
+### Virgilio, il tutor didattico
+
+Ogni capitolo mostra una slide introduttiva al primo ingresso nella sessione: contesto, obiettivi e risultato atteso. È possibile rivederla dalla guida a destra, che conserva i passi, i campi, le spiegazioni e il suggeritore luminoso. Le presentazioni coprono sia i 6 capitoli dell'esercizio completo sia i 7 dell'esercizio storico; non modificano le verifiche né il conteggio dei passi.
