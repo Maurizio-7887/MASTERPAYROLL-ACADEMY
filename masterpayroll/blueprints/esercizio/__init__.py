@@ -11,7 +11,7 @@ from flask import Response, abort, g, redirect, render_template, request, sessio
 from flask_login import current_user
 
 from ...models import (Cessazione, Contabilizzazione, Contract, Corso, CorsoPartecipante, Employee, EsercizioSpunta,
-                       Leave, LeaveType, PayslipRun, VisitaMedica, db)
+                       Leave, LeaveType, Payslip, PayslipRun, PraticaIndennita, VisitaMedica, db)
 from ..comune import area
 from .spiegazioni import SPIEGAZIONI
 
@@ -295,8 +295,27 @@ def attivo():
     return cod if cod in ESERCIZI else DEFAULT
 
 
-def pagina_del_passo(ep, corrente):
+def pagina_del_passo(ep, corrente, passo=None):
     """I passaggi comprendono la navigazione dall'elenco alle schede di dettaglio."""
+    if passo and corrente in ("buste_paga.payslip","buste_paga.payslip_lines_of"):
+        # Non confondere il semplice accesso a una busta con quella del caso assegnato.
+        args = request.view_args or {}
+        sid = args.get("slip_id")
+        if sid:
+            slip = Payslip.query.filter_by(workspace_id=g.ws.id,id=sid).first()
+            tit = (passo["titolo"]+" "+ " ".join(str(x) for x in passo["campi"])).casefold()
+            nomi = ("esposito","moretti","bianchi","verdi","ferri","santini","galli")
+            # Il titolo identifica il singolo dipendente; non inferire da elenchi multipli.
+            candidati = [nome for nome in nomi if nome in passo["titolo"].casefold()]
+            if passo["id"] == "liquidazione":
+                if not slip or slip.employee.registration_number != "0004" or not slip.struct or slip.struct.code != "IT_CESS":
+                    return False
+                return True
+            if len(candidati)==1 and (not slip or slip.employee.last_name.casefold() != candidati[0]):
+                return False
+            mesi = [m for nome,m in (("ottobre",10),("novembre",11),("dicembre",12),("settembre",9)) if nome in tit]
+            if len(mesi)==1 and slip and (slip.date_from.year!=2026 or slip.date_from.month!=mesi[0]):
+                return False
     if ep == corrente:
         return True
     gruppi = {"gruppi.runs", "gruppi.run_new", "gruppi.run"}
@@ -326,7 +345,7 @@ def _finestra():
             href = url_for(p["ep"], **p["args"])
         except Exception:
             href = "#"
-        passi.append(dict(p, stato=s, href=href, check=p["check"] is not None, qui=pagina_del_passo(p["ep"], request.endpoint),
+        passi.append(dict(p, stato=s, href=href, check=p["check"] is not None, qui=pagina_del_passo(p["ep"], request.endpoint, p),
                           perche=SPIEGAZIONI.get(p["id"], "")))
     return {"guida": {"codice": cod, "titolo": es["titolo"], "passi": passi, "corrente": corrente,
                       "fatti": sum(1 for s in stati if s), "totale": len(passi),
@@ -390,6 +409,43 @@ from . import completo  # noqa: E402  (usa gli aiuti definiti sopra)
 
 ESERCIZI = {completo.CODICE: {"titolo": completo.TITOLO, "passi": completo.P},
             CODICE: {"titolo": TITOLO, "passi": P}}
+def _app_calcolato():
+    return any(s.contract and s.contract.contract_type=="apprendistato" and s.struct and s.struct.code=="IT_ORD"
+               and s.date_from >= date(2026,10,1) and s.state in ("verify","done") and not s.credit_note
+               and s.get_salary_line_total("IMP_PREV") > 0
+               and abs(abs(s.get_salary_line_total("INPS_DIP")) / s.get_salary_line_total("IMP_PREV") - .0584) < .001 for s in _q(Payslip))
+
+
+def _indennita_calcolata(codice, codice_riga, importo):
+    for pratica in _q(PraticaIndennita):
+        lv = _q(Leave).filter_by(id=pratica.leave_id).first()
+        if not lv or lv.holiday_status.code!=codice or lv.state!="validate":
+            continue
+        for s in _q(Payslip).filter_by(employee_id=lv.employee_id, state="verify"):
+            if s.date_from <= pratica.mese <= s.date_to and abs(s.get_salary_line_total(codice_riga)-importo)<.02:
+                return True
+    return False
+
+
+def _dossier_scaricato():
+    return _q(EsercizioSpunta).filter_by(esercizio="laboratorio-specialistico",passo="dossier").first() is not None
+
+
+def _lab_passo(pid,titolo,ep,campi,check,attesa):
+    return dict(id=pid,cap="1 · Laboratorio specialistico",titolo=titolo,ep=ep,args={},campi=campi,
+                check=check,attesa=attesa,nota="Dati esclusivamente didattici. Usa un periodo non ancora confermato.")
+
+
+ESERCIZI["laboratorio-specialistico"]={"titolo":"Laboratorio specialistico: apprendistato, indennità e adempimenti", "passi":[
+    _lab_passo("app","Apprendistato: elabora un nuovo mese","buste_paga.payslips",
+        [("Periodo","Un mese da ottobre 2026 in avanti non confermato"),("Dipendente","Apprendista"),("Calcola","Confronta contributi, netto e costo")],_app_calcolato,"Cedolino ordinario nuovo calcolato con trattenuta INPS."),
+    _lab_passo("inf","Infortunio: indennità diretta","assenze.leaves",
+        [("Assenza","6 giorni interi in un mese futuro"),("Pratica","RMG 100 €, carenza 60%, integrazione 0%"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("INF","INF_INAIL",120),"Riga informativa INAIL 120 €."),
+    _lab_passo("cong","Congedo parentale: indennità anticipata","assenze.leaves",
+        [("Assenza","5 giorni interi in un mese futuro"),("Pratica","RMG 100 €, aliquota 80%, 5 giorni indennizzabili"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("CONG","CONG_INPS",400),"Indennità INPS 400 €."),
+    _lab_passo("dossier","Scarica il dossier e verifica le quadrature","f24.adempimenti_lab",
+        [("Periodo","Scegli un mese con cedolini confermati"),("Esporta","Scarica il pacchetto ZIP di laboratorio"),("Controlla","Confronta UniEmens, F24, CU, 770, INAIL e LUL")],_dossier_scaricato,"Esportazione effettuata con dati confermati; nessun invio agli enti.")
+]}
 DEFAULT = completo.CODICE
 
 __all__ = ["bp", "P", "ESERCIZI", "stato_passi", "progresso", "attivo"]

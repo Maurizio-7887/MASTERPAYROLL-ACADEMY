@@ -93,8 +93,11 @@ class Workspace(db.Model):
     owner = db.relationship("User", back_populates="workspace")
 
     def next_slip_number(self):
-        n = self.slip_sequence_next or 1
-        self.slip_sequence_next = n + 1
+        from sqlalchemy import update, func
+        n = db.session.execute(update(Workspace).where(Workspace.id == self.id)
+            .values(slip_sequence_next=func.coalesce(Workspace.slip_sequence_next, 1) + 1)
+            .returning(Workspace.slip_sequence_next)).scalar_one() - 1
+        db.session.expire(self, ["slip_sequence_next"])
         return f"SLIP/{n:03d}"
 
 
@@ -106,6 +109,16 @@ class Attivita(db.Model):
     ts = db.Column(db.DateTime, default=now, index=True)
     metodo = db.Column(db.String(10))
     path = db.Column(db.String(255))
+
+
+class ValutazioneAllievo(db.Model):
+    __tablename__ = "valutazioni_allievi_lab"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    voto = db.Column(db.Float)
+    stato = db.Column(db.String(30), default="in corso", nullable=False)
+    commento = db.Column(db.String(1000), default="")
+    aggiornata = db.Column(db.DateTime, default=now, onupdate=now)
 
 
 class Esercitazione(db.Model):

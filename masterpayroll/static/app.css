@@ -141,3 +141,6 @@ textarea.code { min-height: 6rem; tab-size: 4; }
 
 /* Virgilio, ritratto originale Master Academy */
 img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:center;border:2px solid #e8c67a;box-shadow:0 2px 6px #0002;vertical-align:middle}.vi-header img.virgilio-avatar{width:5rem;height:5rem;object-fit:cover}
+
+@media(min-width:992px) and (max-width:1450px){.mp-nav .nav-link{font-size:.77rem;padding-inline:.35rem!important}.mp-nav .navbar-brand{font-size:1rem}.mp-nav .navbar-collapse{flex-wrap:wrap}.mp-nav .navbar-nav{flex-wrap:wrap}}
+@media(max-width:768px){.table-responsive{max-width:100%;overflow-x:auto}.o-sheet,.o-content{min-width:0;max-width:100%}.o-sheet table{display:block;max-width:100%;overflow-x:auto}}

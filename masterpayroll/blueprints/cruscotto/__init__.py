@@ -56,7 +56,9 @@ def dashboard():
     svolte = {s.esercitazione_id for s in EsercitazioneSvolta.query.filter_by(user_id=g.ws.owner_id)}
     from ...scadenze import STATI, scadenzario
     scadenze = scadenzario(g.ws.id, solo_da_guardare=True)
-    return render_template("cruscotto/dashboard.html", n_dip=n_dip, runs=runs, ultimo=ultimo, tot=tot, stati=stati,
+    from ...models import ValutazioneAllievo
+    valutazione=ValutazioneAllievo.query.filter_by(user_id=g.ws.owner_id).first()
+    return render_template("cruscotto/dashboard.html", valutazione=valutazione, n_dip=n_dip, runs=runs, ultimo=ultimo, tot=tot, stati=stati,
                            esercitazioni=esercitazioni, svolte=svolte, scadenze=scadenze, stati_scad=STATI)
 
 

@@ -512,6 +512,22 @@ def get_lines_dict(slip):
     return lines_dict
 
 
+def blocca_workspace(workspace_id):
+    """Lock transazionale condiviso da gruppi, conferme, storni e assenze."""
+    from sqlalchemy import text
+    if db.session.get_bind().dialect.name == "postgresql":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:ns, :ws)"), {"ns": 901648, "ws": workspace_id})
+
+
+def verifica_assenza_modificabile(workspace_id, employee_id, da, a):
+    blocca_workspace(workspace_id)
+    for s in Payslip.query.filter(Payslip.workspace_id == workspace_id, Payslip.employee_id == employee_id,
+            Payslip.date_from <= a, Payslip.date_to >= da, Payslip.state == "done",
+            Payslip.credit_note.is_(False)).all():
+        if s.struct and s.struct.code == "IT_ORD" and not (s.refunded and s.refunded.state == "done"):
+            raise UserError("Periodo coperto da cedolino confermato: occorre una rettifica/storno prima di modificare l'assenza.")
+
+
 def verifica_lotto_aperto(slip):
     if slip.payslip_run and slip.payslip_run.state == "close":
         raise UserError("Il gruppo è chiuso: riapri esplicitamente il gruppo prima di modificare la busta.")
@@ -533,6 +549,9 @@ def buste_in_conflitto(slip, soli_confermati=False):
 
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
+    blocca_workspace(slip.workspace_id)
+    if slip.id and not db.session.is_modified(slip):
+        db.session.refresh(slip)
     verifica_lotto_aperto(slip)
     old = snapshot(slip)
     lines = get_lines_dict(slip)  # se una regola fallisce solleva UserError e non tocca nulla
@@ -557,6 +576,9 @@ def compute_sheet(slip, author=""):
 
 
 def action_payslip_draft(slip, author=""):
+    blocca_workspace(slip.workspace_id)
+    if slip.id and not db.session.is_modified(slip):
+        db.session.refresh(slip)
     verifica_lotto_aperto(slip)
     old = snapshot(slip)
     slip.state = "draft"
@@ -564,6 +586,9 @@ def action_payslip_draft(slip, author=""):
 
 
 def action_payslip_done(slip, author="", without_compute_sheet=False):
+    blocca_workspace(slip.workspace_id)
+    if slip.id and not db.session.is_modified(slip):
+        db.session.refresh(slip)
     verifica_lotto_aperto(slip)
     if slip.state == "done":
         raise UserError("Busta già confermata.")
@@ -590,6 +615,9 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
 
 
 def action_payslip_cancel(slip, author=""):
+    blocca_workspace(slip.workspace_id)
+    if slip.id and not db.session.is_modified(slip):
+        db.session.refresh(slip)
     verifica_lotto_aperto(slip)
     ws = slip_workspace(slip)
     if ws.allow_cancel_payslips:
@@ -629,6 +657,9 @@ def copy_payslip(slip, **default):
 
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
+    blocca_workspace(slip.workspace_id)
+    db.session.flush()
+    db.session.refresh(slip)
     if slip.state != "done" or slip.credit_note:
         raise UserError("Puoi stornare soltanto una busta originale confermata.")
     if slip.refunded and slip.refunded.state != "cancel":
@@ -645,6 +676,9 @@ def refund_sheet(slip, author=""):
 
 
 def check_unlink(slip):
+    blocca_workspace(slip.workspace_id)
+    if slip.id and not db.session.is_modified(slip):
+        db.session.refresh(slip)
     verifica_lotto_aperto(slip)
     if slip.state not in ("draft", "cancel"):
         raise UserError("Non si può eliminare una busta paga che non è in bozza o rifiutata.")
@@ -726,6 +760,7 @@ def get_payslip_vals(ws_id, date_from, date_to, employee, contract_id=None, stru
 
 def generate_payslips(run, employees, author=""):
     """Wizard hr.payslip.employees.compute_sheet."""
+    blocca_workspace(run.workspace_id)
     if not employees:
         raise UserError("Devi selezionare almeno un dipendente per generare le buste paga.")
     slips = []

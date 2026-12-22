@@ -39,3 +39,14 @@ def test_lotto_chiuso_duplicato_storno_e_busta_vuota(ws):
     db.session.flush()
     with pytest.raises(payroll.UserError, match="non contiene righe"):
         payroll.action_payslip_done(vuota, without_compute_sheet=True)
+
+
+def test_safe_eval_formattazioni_e_assente_confermato(ws):
+    from masterpayroll.safe_eval import safe_eval, SafeEvalError
+    for expr in ('"%20000000d" % 1', 'f"{1:20000000}"','f"{1:{20000000}}"'):
+        with pytest.raises(SafeEvalError): safe_eval(expr)
+    assert safe_eval('7 % 3')==1
+    assert safe_eval('f"{1.234:.2f}"')=='1.23'
+    slip=Payslip.query.filter_by(workspace_id=ws.id,state='done',credit_note=False).first()
+    with pytest.raises(payroll.UserError,match="cedolino confermato"):
+        payroll.verifica_assenza_modificabile(ws.id,slip.employee_id,slip.date_from,slip.date_to)

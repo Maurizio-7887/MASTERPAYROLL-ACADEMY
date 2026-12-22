@@ -490,8 +490,8 @@ ESERCITAZIONI = [
      "e perché? Porta la soglia di assenteismo al 2%: cosa cambia? Poi in Turnover e formazione stima quanto costerebbe "
      "sostituire Esposito (cessazione di novembre nell'esercizio passo passo) e confrontalo con il suo TFR.", "avanzato"),
     ("Apprendistato: contributi e costo azienda",
-     "Apri Tabelle, verifica APP_ADDETTI = 8 e le aliquote del caso. Confronta il cedolino di settembre "
-     "dell'apprendista con uno ordinario: tasso dipendente 5,84%, tasso azienda 4,61% nel secondo anno "
+     "Apri Tabelle, verifica APP_ADDETTI = 8 e le aliquote del caso. Crea un cedolino in un mese futuro non ancora elaborato e confrontalo con quello ordinario "
+     "dello stesso periodo: tasso dipendente 5,84%, tasso azienda 4,61% nel secondo anno "
      "(prima degli altri contributi dovuti). Spiega come cambia netto e costo. Verifica gli extra e modifica solo in un ambiente di esercitazione.", "avanzato"),
     ("Infortunio: carenza, indennità e integrazione",
      "Su un cedolino futuro di un operaio dell'azienda demo, registra 6 giorni interi di infortunio nel mese. "
@@ -843,6 +843,11 @@ def reset_workspace(ws: Workspace):
 def seed_esercitazioni():
     """Elenco delle esercitazioni; quelle aggiunte dopo si inseriscono anche nei database già popolati."""
     presenti = {e.titolo for e in Esercitazione.query.all()}
+    precedente = Esercitazione.query.filter_by(titolo="Apprendistato: contributi e costo azienda").first()
+    if precedente and "Confronta il cedolino di settembre" in precedente.testo:
+        # Corregge esclusivamente il testo standard, non le consegne.
+        precedente.testo = precedente.testo.replace("Confronta il cedolino di settembre dell'apprendista con uno ordinario",
+            "Crea un nuovo cedolino dell'apprendista in un mese non ancora confermato e confrontalo con un ordinario del medesimo periodo")
     n = len(presenti)
     for i, (titolo, testo, livello) in enumerate(ESERCITAZIONI, start=1):
         if titolo not in presenti:

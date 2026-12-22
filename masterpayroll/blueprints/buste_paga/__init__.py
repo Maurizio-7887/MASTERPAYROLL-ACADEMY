@@ -144,6 +144,8 @@ def payslip_new():
 def payslip(slip_id):
     slip = ws_get(Payslip, slip_id)
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        db.session.refresh(slip)
         action = request.form.get("action", "save")
         a = author()
         if action == "note":

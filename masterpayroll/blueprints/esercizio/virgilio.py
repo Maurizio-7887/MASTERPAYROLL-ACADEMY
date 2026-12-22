@@ -21,6 +21,9 @@ STORICO = [
 
 def presentazioni(passi, completo):
     capitoli = list(dict.fromkeys(p['cap'] for p in passi))
-    contenuti = COMPLETO if completo else STORICO
+    if capitoli == ["1 · Laboratorio specialistico"]:
+        contenuti = [("I casi specialistici", "Esaminiamo tre casi con un nuovo cedolino, poi il dossier degli enti. Nessun dato storico sarà modificato.", ["Confrontare l’apprendistato con il rapporto ordinario.","Calcolare infortunio e congedo da fascicoli fittizi.","Controllare le quadrature del dossier."], "Quattro verifiche operative, senza trasmissioni agli enti.")]
+    else:
+        contenuti = COMPLETO if completo else STORICO
     return {cap: dict(titolo=titolo, testo=testo, obiettivi=obiettivi, risultato=risultato)
             for cap, (titolo, testo, obiettivi, risultato) in zip(capitoli, contenuti)}

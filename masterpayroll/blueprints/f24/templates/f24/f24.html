@@ -21,7 +21,7 @@
       {% for r, imp in erario_credito %}<tr><td class="code fw-bold">{{ r.f24_codice }}</td><td class="small">{{ r.name }}</td><td></td><td class="num">{{ imp|euro }}</td></tr>{% endfor %}
       <tfoot><tr class="fw-bold"><td colspan="2">Totali (saldo {{ (tot_deb - tot_cred)|euro }})</td><td class="num">{{ tot_deb|euro }}</td><td class="num">{{ tot_cred|euro }}</td></tr></tfoot>
     </table>
-    <div class="card-body small text-muted py-2">Il codice tributo della somma esente del cuneo fiscale va verificato sulle risoluzioni dell'Agenzia delle Entrate: qui è indicato come "CUNEO".</div></div></div>
+    <div class="card-body small text-muted py-2">Riepilogo didattico: verificare i codici tributo e le scadenze effettive prima di qualsiasi versamento.</div></div></div>
   <div class="col-lg-5"><div class="card h-100"><div class="card-header">Sezione INPS e riepilogo</div>
     <table class="table table-sm mb-0">
       <tr><td>Contributi INPS (dipendente + azienda), causale DM10</td><td class="num">{{ inps|euro }}</td></tr>

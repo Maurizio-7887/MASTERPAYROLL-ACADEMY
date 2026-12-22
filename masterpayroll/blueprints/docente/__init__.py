@@ -13,7 +13,7 @@ from flask_login import current_user
 
 from ... import ensure_workspace, login_manager
 from ..esercizio import progresso
-from ...models import (Attivita, Esercitazione, EsercitazioneSvolta, Payslip, User, db)
+from ...models import (Attivita, Esercitazione, EsercitazioneSvolta, Payslip, User, ValutazioneAllievo, db)
 
 bp = Blueprint("docente", __name__, template_folder="templates", url_prefix="/docente")
 
@@ -168,12 +168,29 @@ def index():
     return render_template("docente/docente.html", righe=righe, credenziali=credenziali, n_es=n_es, da=da, a=a)
 
 
-@bp.route("/allievo/<int:user_id>")
+@bp.route("/allievo/<int:user_id>", methods=["GET","POST"])
 @docente_required
 def allievo(user_id):
     u = db.session.get(User, user_id)
     if not u or u.is_docente:
         abort(404)
+    valutazione=ValutazioneAllievo.query.filter_by(user_id=u.id).first()
+    if request.method=="POST":
+        import math
+        dato=request.form.get("voto","").strip().replace(",",".")
+        try:
+            voto=float(dato) if dato else None
+            if voto is not None and (not math.isfinite(voto) or not 0<=voto<=10): raise ValueError
+        except ValueError:
+            flash("Voto non valido (0-10).","danger"); return redirect(url_for("docente.allievo",user_id=u.id))
+        stato=request.form.get("stato")
+        if stato not in ("in corso","da rivedere","completato"): abort(400)
+        if valutazione is None:
+            valutazione=ValutazioneAllievo(user_id=u.id); db.session.add(valutazione)
+        valutazione.voto,valutazione.stato,valutazione.commento=voto,stato,(request.form.get("commento") or "")[:1000]
+        db.session.commit()
+        flash("Valutazione salvata.","success")
+        return redirect(url_for("docente.allievo",user_id=u.id))
     da, a = _filtro_periodo()
     ore, per_giorno, n_sess = ore_allievo(u.id, da, a)
     svolte = (db.session.query(EsercitazioneSvolta, Esercitazione)
@@ -181,7 +198,7 @@ def allievo(user_id):
               .filter(EsercitazioneSvolta.user_id == u.id).order_by(Esercitazione.ordine).all())
     ultime = (Attivita.query.filter_by(user_id=u.id).order_by(Attivita.ts.desc()).limit(30).all())
     return render_template("docente/docente_allievo.html", u=u, ore=ore, per_giorno=per_giorno, n_sess=n_sess,
-                           svolte=svolte, ultime=ultime, da=da, a=a)
+                           svolte=svolte, ultime=ultime, da=da, a=a, valutazione=valutazione)
 
 
 @bp.route("/apri/<int:user_id>", methods=["POST"])
@@ -220,6 +237,19 @@ def report_csv():
                         f"{ore:.2f}".replace(".", ","), n_svolte])
     return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=masterpayroll_ore_allievi.csv"})
+
+
+@bp.route("/valutazioni.csv")
+@docente_required
+def valutazioni_csv():
+    buf=io.StringIO(); w=csv.writer(buf,delimiter=";")
+    w.writerow(["Classe","Allievo","Voto","Stato","Commento"])
+    def safe(x):
+        return "'"+x if isinstance(x,str) and x.lstrip().startswith(("=","+","-","@")) else x
+    for u in User.query.filter_by(role="allievo").order_by(User.classe,User.display_name):
+        v=ValutazioneAllievo.query.filter_by(user_id=u.id).first()
+        w.writerow([safe(x) for x in (u.classe,u.display_name,v.voto if v else "",v.stato if v else "",v.commento if v else "")])
+    return Response("\ufeff"+buf.getvalue(),mimetype="text/csv",headers={"Content-Disposition":"attachment; filename=masterpayroll_valutazioni.csv"})
 
 
 @bp.route("/esercitazioni", methods=["GET", "POST"])

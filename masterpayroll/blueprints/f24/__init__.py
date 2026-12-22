@@ -5,7 +5,7 @@ from collections import defaultdict
 import csv
 import io
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from flask import Response, abort, g, render_template, request
 from ...models import (ContributionRegister, Payslip, month_bounds)
 from ..comune import ws_query
@@ -83,6 +83,10 @@ def f24():
     tot_deb = sum(i for _, i in erario_debito)
     tot_cred = sum(i for _, i in erario_credito)
     scad = date(anno + (mese == 12), mese % 12 + 1, 16)
+    from ...hr_service import italian_holidays
+    festivita = {d for d, _ in italian_holidays(scad.year)}
+    while scad.weekday() >= 5 or scad in festivita:
+        scad += timedelta(days=1)
     riep = []
     for s in sorted(slips, key=lambda s: (s.employee.name, s.id)):
         riep.append(s)
@@ -137,7 +141,7 @@ def adempimenti_lab():
         zbuf = io.BytesIO()
         with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
             fields = ("matricola", "nome", "imponibile", "dip", "azienda", "anticipi")
-            z.writestr("01_unimens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
+            z.writestr("01_uniemens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
             z.writestr("02_F24_DATI_LAB.csv", csv_bytes(["sezione","registro","codice","tipo","movimento"],
                      ([r.f24_sezione,r.name,r.f24_codice,r.f24_tipo,v] for r,v in f24_righe)))
             campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR")
@@ -155,6 +159,12 @@ def adempimenti_lab():
                        "CU include i progressivi disponibili; 770 e INAIL includono solo cedolini confermati. LUL: righe di busta, non libro unico ufficiale. "
                        "Per INAIL occorrono basi di calcolo ufficiali, PAT, tasso, agevolazioni, rata e regolazione. "
                        "Controllare i mesi mancanti, i dati di identificazione e gli eventi particolari prima di simulare la consegna.")
+        from ..esercizio import attivo
+        if attivo() == "laboratorio-specialistico" and elenco:
+            from ...models import EsercizioSpunta, db
+            if not g.ws_altrui and not ws_query(EsercizioSpunta).filter_by(esercizio="laboratorio-specialistico",passo="dossier").first():
+                db.session.add(EsercizioSpunta(workspace_id=g.ws.id,esercizio="laboratorio-specialistico",passo="dossier"))
+                db.session.commit()
         return Response(zbuf.getvalue(), mimetype="application/zip", headers={"Content-Disposition": f'attachment; filename="dossier_paghe_LAB_{anno}_{mese:02d}.zip"'})
     # Verifica formativa del saldo riportato da una quietanza fittizia: nessun versamento registrato.
     import math

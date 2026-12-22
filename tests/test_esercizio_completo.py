@@ -173,4 +173,4 @@ def test_esercizio_completo_dall_inizio_alla_fine(docente, app):
     assert "Santini" in sc
     lul = c.get("/lul?anno=2026&mese=10").get_data(as_text=True)
     assert "Santini" in lul
-    assert set(ESERCIZI) == {"completo-2026", "ottobre-dicembre-2026"}
+    assert set(ESERCIZI) == {"completo-2026", "ottobre-dicembre-2026", "laboratorio-specialistico"}

@@ -84,6 +84,8 @@ def run_new():
 def run(run_id):
     run = ws_get(PayslipRun, run_id)
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        db.session.refresh(run)
         action = request.form.get("action")
         a = author()
         if action == "note":

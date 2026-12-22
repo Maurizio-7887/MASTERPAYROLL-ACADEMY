@@ -24,7 +24,9 @@ def _calendars():
 @handle_user_error
 def leaves():
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
         lv = ws_get(Leave, f_id("leave_id"))
+        payroll.verifica_assenza_modificabile(g.ws.id, lv.employee_id, lv.date_from, lv.date_to)
         action = request.form.get("action")
         if action in ("validate", "refuse", "confirm"):
             lv.state = action
@@ -52,11 +54,16 @@ def leaves():
 def leave(leave_id=None):
     lv = ws_get(Leave, leave_id) if leave_id else None
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        if lv is not None:
+            db.session.refresh(lv)
+            payroll.verifica_assenza_modificabile(g.ws.id, lv.employee_id, lv.date_from, lv.date_to)
         d1, d2 = f_date("date_from"), f_date("date_to") or f_date("date_from")
         if not d1 or d2 < d1:
             raise payroll.UserError("Controlla le date dell'assenza.")
         emp = ws_get(Employee, f_id("employee_id"))
         ltype = ws_get(LeaveType, f_id("holiday_status_id"))
+        payroll.verifica_assenza_modificabile(g.ws.id, emp.id, d1, d2)
         if lv is None:
             lv = Leave(workspace_id=g.ws.id, state="confirm", date_from=d1, date_to=d2)
             db.session.add(lv)
@@ -93,11 +100,14 @@ def indennita(leave_id):
     if lv.holiday_status.code not in ("INF", "CONG"):
         raise payroll.UserError("La pratica si usa solo per infortunio e congedo parentale.")
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        db.session.refresh(lv)
         mese = f_date("mese")
         if not mese:
             raise payroll.UserError("Indica il primo giorno del mese di competenza.")
         mese = mese.replace(day=1)
         fine = mese.replace(day=monthrange(mese.year, mese.month)[1])
+        payroll.verifica_assenza_modificabile(g.ws.id, lv.employee_id, mese, fine)
         giorni = (min(lv.date_to, fine) - max(lv.date_from, mese)).days + 1
         if giorni <= 0 or lv.request_unit_hours:
             raise payroll.UserError("Il mese deve intersecare l'assenza di giorni interi.")
@@ -121,7 +131,11 @@ def indennita(leave_id):
         db.session.commit()
         flash("Pratica salvata. Ricalcola il cedolino del mese: le buste confermate non cambiano.", "success")
         return redirect(url_for("assenze.indennita", leave_id=lv.id))
-    return render_template("assenze/indennita.html", lv=lv, pratiche=ws_query(PraticaIndennita)
+    from ...models import Payslip
+    precedente = (ws_query(Payslip).filter(Payslip.employee_id==lv.employee_id,
+                   Payslip.date_to < lv.date_from.replace(day=1),Payslip.state=="done",Payslip.credit_note.is_(False))
+                   .order_by(Payslip.date_to.desc()).first())
+    return render_template("assenze/indennita.html", lv=lv, precedente=precedente, pratiche=ws_query(PraticaIndennita)
                            .filter_by(leave_id=lv.id).order_by(PraticaIndennita.mese).all())
 
 

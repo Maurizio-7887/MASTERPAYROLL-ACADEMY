@@ -77,5 +77,5 @@ def test_dossier(docente,ws):
     with zipfile.ZipFile(io.BytesIO(r.data)) as z:
         assert len(z.namelist())==7
         assert b"NON INVIARE" in z.read("LEGGIMI.txt")
-        assert b"imponibile" in z.read("01_unimens_DATI_LAB.csv")
+        assert b"imponibile" in z.read("01_uniemens_DATI_LAB.csv")
     assert docente.get("/static/virgilio.webp").status_code==200

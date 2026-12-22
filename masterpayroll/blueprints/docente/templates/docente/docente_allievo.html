@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf %}
 {% block content %}
+<div class="card mb-3"><div class="card-body"><h2 class="h5">Valutazione docente</h2><form method="post">{{ csrf() }}<div class="row g-2">
+<label class="col-md-3">Voto /10<input type="number" step=".1" min="0" max="10" class="form-control" name="voto" value="{{valutazione.voto if valutazione and valutazione.voto is not none else ''}}"></label>
+<label class="col-md-3">Stato<select class="form-select" name="stato">{% for k in ['in corso','da rivedere','completato'] %}<option {{'selected' if valutazione and valutazione.stato==k}}>{{k}}</option>{% endfor %}</select></label>
+<label class="col-md-6">Commento<textarea class="form-control" maxlength="1000" name="commento">{{valutazione.commento if valutazione else ''}}</textarea></label></div><button class="btn btn-primary mt-2">Salva valutazione</button> <a class="btn btn-outline-secondary mt-2" href="{{url_for('docente.valutazioni_csv')}}">Scarica CSV valutazioni</a></form></div></div>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h4 page-title mb-0">{{ u.display_name }} <small class="text-muted">{{ u.classe }}</small></h1>
   <div class="d-flex gap-2"><a href="{{ url_for('docente.index') }}" class="btn btn-sm btn-link">← Area docente</a>
