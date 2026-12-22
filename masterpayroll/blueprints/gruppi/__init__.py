@@ -38,6 +38,9 @@ def controllo_lotto(run):
         problemi.append("Dipendenti con più buste non annullate nel lotto: verifica i duplicati.")
     if periodo_errato:
         problemi.append("Alcune buste hanno date diverse dal lotto: controlla il periodo.")
+    conflitti = [s for s in valide if payroll.buste_in_conflitto(s, soli_confermati=True)]
+    if conflitti:
+        problemi.append("Esistono buste confermate sovrapposte in altri gruppi: verifica i dipendenti e il periodo.")
     if non_calcolate:
         problemi.append("Alcune buste non contengono righe calcolate: ricalcola e verifica.")
     return {"problemi": problemi, "pronto": not problemi, "valide": len(valide),
@@ -127,6 +130,8 @@ def run(run_id):
                 run.credit_note = f_bool("credit_note")
             flash("Salvato.", "success")
         elif action == "delete":
+            if run.state != "draft":
+                raise payroll.UserError("Riapri il gruppo prima di eliminarlo.")
             if any(s.state not in ("draft", "cancel") for s in run.slip_ids):
                 raise payroll.UserError("Il gruppo contiene buste non in bozza o rifiutate.")
             for s in list(run.slip_ids):

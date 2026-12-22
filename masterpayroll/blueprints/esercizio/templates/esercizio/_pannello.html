@@ -24,7 +24,7 @@
       <h6 class="guida-h">{{ loop.index }}. {{ p.titolo }}</h6>
       {% if p.perche %}<div class="guida-stiamo"><span>📌 COSA STIAMO FACENDO</span>{{ p.perche }}</div>{% endif %}
       <div class="guida-dove">
-        {% if p.qui %}<span class="text-success fw-semibold"><i class="bi bi-geo-alt-fill"></i> Sei nella pagina giusta</span>
+        {% if p.qui %}<span class="text-success fw-semibold"><i class="bi bi-geo-alt-fill"></i> Sei nell’area giusta: segui i dati del passo</span>
         {% else %}<a class="btn btn-sm btn-primary" href="{{ p.href }}"><i class="bi bi-box-arrow-in-right"></i> Apri la pagina</a>{% endif %}
       </div>
       <table class="table table-sm guida-campi mb-2">{% for k, v in p.campi %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>

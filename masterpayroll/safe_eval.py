@@ -20,6 +20,8 @@ import ast
 import builtins
 import functools
 import sys
+import time
+import math
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -44,15 +46,27 @@ _DENIED_ATTRS = {
     "gi_frame", "gi_code", "f_globals", "f_locals", "f_builtins", "func_globals",
 }
 MAX_CODE_LEN = 10000
-MAX_LINES = 200_000
-MAX_RANGE = 100_000
-MAX_SEQ = 1_000_000
+MAX_LINES = 50_000
+MAX_RANGE = 10_000
+MAX_SEQ = 100_000
+MAX_BITS = 4096
+MAX_SECONDS = 0.35
 
 
 def _round_half_up(x, n=2):
     """Arrotondamento commerciale (0,005 → 0,01) senza errori di virgola mobile."""
     n = int(n)
+    if abs(n) > 20:
+        raise SafeEvalError("Precisione eccessiva")
     return float(Decimal(repr(float(x))).quantize(Decimal(1).scaleb(-n), rounding=ROUND_HALF_UP))
+
+
+def _safe_number(v):
+    if isinstance(v, int) and v.bit_length() > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    if isinstance(v, float) and not math.isfinite(v):
+        raise SafeEvalError("Numero non finito")
+    return v
 
 
 def _safe_mul(a, b):
@@ -60,7 +74,9 @@ def _safe_mul(a, b):
         if isinstance(seq, (str, bytes, list, tuple)) and isinstance(k, int):
             if len(seq) * max(k, 0) > MAX_SEQ:
                 raise SafeEvalError("Sequenza troppo grande")
-    return a * b
+    if isinstance(a, int) and isinstance(b, int) and a.bit_length() + b.bit_length() > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    return _safe_number(a * b)
 
 
 def _safe_pow(a, b):
@@ -68,7 +84,9 @@ def _safe_pow(a, b):
         raise SafeEvalError("Esponente troppo grande")
     if isinstance(a, int) and isinstance(b, int) and abs(a) > 10 ** 6 and b > 10:
         raise SafeEvalError("Numero troppo grande")
-    return a ** b
+    if isinstance(a, int) and isinstance(b, int) and b > 0 and a.bit_length() * b > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    return _safe_number(a ** b)
 
 
 def _safe_range(*args):
@@ -130,6 +148,8 @@ def check_code(source, mode="eval"):
             raise SafeEvalError(f"Nome non ammesso: {node.id}")
         if isinstance(node, ast.Attribute) and (node.attr.startswith("_") or node.attr in _DENIED_ATTRS):
             raise SafeEvalError(f"Attributo non ammesso: {node.attr}")
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            _safe_number(node.value)
         if isinstance(node, ast.Constant) and isinstance(node.value, bytes):
             raise SafeEvalError("Costanti bytes non ammesse")
     tree = ast.fix_missing_locations(_Transformer().visit(tree))
@@ -138,13 +158,14 @@ def check_code(source, mode="eval"):
 
 def _line_limited(fn):
     counter = {"n": 0}
+    deadline = time.monotonic() + MAX_SECONDS
 
     def tracer(frame, event, arg):
         if frame.f_code.co_filename != "<regola>":
             return None
         if event == "line":
             counter["n"] += 1
-            if counter["n"] > MAX_LINES:
+            if counter["n"] > MAX_LINES or time.monotonic() > deadline:
                 raise SafeEvalError("Esecuzione troppo lunga (ciclo infinito?)")
         return tracer
 

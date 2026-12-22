@@ -307,9 +307,10 @@ def get_payroll_dict(slip, contracts):
         res[p.codice] = p.valore
     contract = contracts[0] if contracts else None
     if contract:
-        from .hr_service import part_time_mese
+        from .hr_service import part_time_mese, frazione_mese
         res["ratei_13"] = ratei_tredicesima(contract, slip.date_to)
         res["part_time_mese"] = part_time_mese(slip.employee, contract, slip.date_from, slip.date_to)
+        res["frazione_mese"] = frazione_mese(slip.employee, contract, slip.date_from, slip.date_to)
         res["retribuzione_13"] = retribuzione_media_ratei(contract, slip.date_to)
         inps = SalaryRule.query.filter_by(workspace_id=slip.workspace_id, code="INPS_DIP").first()
         aliq = abs(inps.amount_percentage) if inps and inps.amount_select == "percentage" else 9.19
@@ -322,6 +323,7 @@ def get_payroll_dict(slip, contracts):
                     "mal_rmg": mal["rmg"], "mal_inps": mal["importo"]})
         # conguaglio di fine anno (dicembre) e di fine rapporto (busta di liquidazione IT_CESS)
         res["cessazione"] = bool(slip.struct and slip.struct.code == "IT_CESS")
+        res["ordinaria"] = bool(slip.struct and slip.struct.code == "IT_ORD")
         res.update(dati_conguaglio(slip, contract))
     return res
 
@@ -329,10 +331,12 @@ def get_payroll_dict(slip, contracts):
 def dati_conguaglio(slip, contract):
     """Progressivi dell'anno per il conguaglio: imponibile fiscale e IRPEF già trattenuta nelle buste
     completate (esclusa questa) più i progressivi caricati dal gestionale precedente; giorni di lavoro."""
-    from .models import ProgressivoAnnuo
+    from .models import ProgressivoAnnuo, ProgressivoTrattamento
+    from datetime import timedelta
     anno = slip.date_to.year
-    d1, d2 = date(anno, 1, 1), date(anno, 12, 31)
-    imp = irpef = cuneo = 0.0
+    d1, d2 = date(anno, 1, 1), min(date(anno, 12, 31), slip.date_to)
+    imp = irpef = cuneo = trattamento = 0.0
+    trattamento_noto = True
     q = Payslip.query.filter(Payslip.workspace_id == slip.workspace_id, Payslip.employee_id == slip.employee_id,
                              Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2,
                              Payslip.id != (slip.id or 0))
@@ -345,16 +349,27 @@ def dati_conguaglio(slip, contract):
                 irpef -= sg * ln.total
             elif ln.code in ("IND_CUNEO", "CONG_CUNEO"):
                 cuneo += sg * ln.total
+            elif ln.code in ("TRATT_INT", "CONG_TRATT_INT"):
+                trattamento += sg * ln.total
     for p in ProgressivoAnnuo.query.filter_by(workspace_id=slip.workspace_id, employee_id=slip.employee_id, anno=anno):
         imp += p.imponibile_fiscale or 0
         irpef += p.irpef_trattenuta or 0
         cuneo += p.cuneo_indennita or 0
-    inizio = min((c.date_start for c in slip.employee.contract_ids if c.state in ("open", "close")
-                  and (c.date_end is None or c.date_end >= d1)), default=contract.date_start)
-    fine = contract.date_end if contract.date_end and contract.date_end < d2 else d2
-    giorni = max(0, (fine - max(inizio, d1)).days + 1)
+        storico = ProgressivoTrattamento.query.filter_by(workspace_id=slip.workspace_id, progressivo_id=p.id).first()
+        if storico is None:
+            trattamento_noto = False
+        else:
+            trattamento += storico.importo
+    giorni = set()
+    for c in slip.employee.contract_ids:
+        if c.state not in ("open", "close"):
+            continue
+        a, b = max(c.date_start, d1), min(c.date_end or d2, d2)
+        giorni.update(a + timedelta(days=n) for n in range(max(0, (b-a).days + 1)))
     return {"cong_imponibile": round(imp, 2), "cong_irpef": round(irpef, 2), "cong_cuneo": round(cuneo, 2),
-            "cong_giorni": min(365, giorni)}
+            "cong_giorni": min(365, len(giorni)), "cong_trattamento": round(trattamento, 2),
+            "cong_trattamento_noto": trattamento_noto,
+            "cong_determinato": contract.contract_type == "determinato"}
 
 
 def _mesi_rateo(contract, ref_date):
@@ -480,8 +495,34 @@ def get_lines_dict(slip):
     return lines_dict
 
 
+def verifica_lotto_aperto(slip):
+    if slip.payslip_run and slip.payslip_run.state == "close":
+        raise UserError("Il gruppo è chiuso: riapri esplicitamente il gruppo prima di modificare la busta.")
+
+
+def buste_in_conflitto(slip, soli_confermati=False):
+    """Una busta ordinaria non può duplicare il periodo di un'altra dello stesso tipo.
+    Tredicesima e liquidazione sono strutture distinte; una busta stornata è sostituibile.
+    """
+    if slip.credit_note or not slip.struct_id:
+        return []
+    q = Payslip.query.filter(Payslip.workspace_id == slip.workspace_id, Payslip.employee_id == slip.employee_id,
+        Payslip.struct_id == slip.struct_id, Payslip.credit_note.is_(False), Payslip.id != (slip.id or 0),
+        Payslip.date_from <= slip.date_to, Payslip.date_to >= slip.date_from, Payslip.state != "cancel")
+    if soli_confermati:
+        q = q.filter(Payslip.state == "done")
+    return [s for s in q if not (s.refunded and s.refunded.state == "done")]
+
+
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
+    verifica_lotto_aperto(slip)
+    from .models import Leave, LeaveType
+    non_calcolabili = (Leave.query.join(LeaveType, Leave.holiday_status_id == LeaveType.id)
+        .filter(Leave.employee_id == slip.employee_id, Leave.workspace_id == slip.workspace_id, Leave.state == "validate",
+                Leave.date_from <= slip.date_to, Leave.date_to >= slip.date_from, LeaveType.code.in_(("INF", "CONG"))).first())
+    if non_calcolabili and slip.struct and slip.struct.code == "IT_ORD":
+        raise UserError("Infortunio o congedo parentale: indennità specifiche non ancora modellate. Il cedolino non può essere confermato con una paga ordinaria fittizia.")
     old = snapshot(slip)
     lines = get_lines_dict(slip)  # se una regola fallisce solleva UserError e non tocca nulla
     slip.line_ids.clear()  # delete-orphan: le righe vecchie vengono cancellate
@@ -505,21 +546,39 @@ def compute_sheet(slip, author=""):
 
 
 def action_payslip_draft(slip, author=""):
+    verifica_lotto_aperto(slip)
     old = snapshot(slip)
     slip.state = "draft"
     track_payslip(slip, old, author)
 
 
 def action_payslip_done(slip, author="", without_compute_sheet=False):
+    verifica_lotto_aperto(slip)
+    if slip.state == "done":
+        raise UserError("Busta già confermata.")
+    if slip.state == "cancel":
+        raise UserError("Riporta prima in bozza la busta annullata.")
+    if buste_in_conflitto(slip, soli_confermati=True):
+        raise UserError("Esiste già una busta confermata per lo stesso dipendente, periodo e struttura.")
     ws = slip_workspace(slip)
     if not without_compute_sheet and not ws.prevent_compute_on_confirm:
         compute_sheet(slip, author)
+    if slip.struct and slip.struct.code == "IT_ORD" and not slip.credit_note:
+        from .models import Leave, LeaveType
+        if Leave.query.join(LeaveType, Leave.holiday_status_id == LeaveType.id).filter(
+                Leave.employee_id == slip.employee_id, Leave.workspace_id == slip.workspace_id,
+                Leave.state == "validate", Leave.date_from <= slip.date_to, Leave.date_to >= slip.date_from,
+                LeaveType.code.in_(("INF", "CONG"))).first():
+            raise UserError("Il periodo contiene indennità di infortunio o congedo parentale non modellate.")
+    if not slip.line_ids:
+        raise UserError("Calcola il cedolino prima di confermarlo: non contiene righe.")
     old = snapshot(slip)
     slip.state = "done"
     track_payslip(slip, old, author)
 
 
 def action_payslip_cancel(slip, author=""):
+    verifica_lotto_aperto(slip)
     ws = slip_workspace(slip)
     if ws.allow_cancel_payslips:
         if slip.refunded and slip.refunded.state != "cancel":
@@ -558,17 +617,23 @@ def copy_payslip(slip, **default):
 
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
+    if slip.state != "done" or slip.credit_note:
+        raise UserError("Puoi stornare soltanto una busta originale confermata.")
+    if slip.refunded and slip.refunded.state != "cancel":
+        raise UserError("Esiste già uno storno per questa busta.")
     refund = copy_payslip(slip, credit_note=True, name=f"Storno: {slip.name}")
     refund.number = slip_workspace(slip).next_slip_number()
     log_message(slip.workspace_id, "hr.payslip", refund.id, body=f"Creata come storno di {slip.number}",
                 author=author)
     action_payslip_done(refund, author, without_compute_sheet=True)
+    slip.refunded = refund
     slip.refunded_id = refund.id
     log_message(slip.workspace_id, "hr.payslip", slip.id, body=f"Stornata con {refund.number}", author=author)
     return refund
 
 
 def check_unlink(slip):
+    verifica_lotto_aperto(slip)
     if slip.state not in ("draft", "cancel"):
         raise UserError("Non si può eliminare una busta paga che non è in bozza o rifiutata.")
 

@@ -157,7 +157,7 @@ def dati_cu(employee, anno, ws_id):
                 tot["ADD_COM"] -= v
             elif ln.code in ("IND_CUNEO", "CONG_CUNEO"):
                 tot["CUNEO"] += v
-            elif ln.code == "TRATT_INT":
+            elif ln.code in ("TRATT_INT", "CONG_TRATT_INT"):
                 tot["TRATT_INT"] += v
             elif ln.code == "TFR_LIQ":
                 tot["TFR"] += v

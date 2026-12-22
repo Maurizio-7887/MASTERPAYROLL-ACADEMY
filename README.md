@@ -182,3 +182,21 @@ Non è un software abilitato a elaborare paghe reali. Multi-azienda su un unico 
 ### Virgilio, il tutor didattico
 
 Ogni capitolo mostra una slide introduttiva al primo ingresso nella sessione: contesto, obiettivi e risultato atteso. È possibile rivederla dalla guida a destra, che conserva i passi, i campi, le spiegazioni e il suggeritore luminoso. Le presentazioni coprono sia i 6 capitoli dell'esercizio completo sia i 7 dell'esercizio storico; non modificano le verifiche né il conteggio dei passi.
+
+### Revisione indipendente – dicembre 2026
+- Il tutor riconosce le schede di dettaglio e non sovrappone il fumetto alla guida.
+- Controlli su lotti chiusi, cedolini duplicati, storni ripetuti e cedolini senza righe.
+- Revisione del calcolo didattico per frazioni di mese, malattia, TFR, detrazioni,
+  cuneo, trattamento integrativo e relativi codici F24. Le buste già confermate
+  non sono ricalcolate in massa. Per i progressivi storici del trattamento
+  integrativo mancanti occorre il dato effettivo; non viene inventato.
+- Infortunio e congedo parentale non sono ancora modellati: il calcolo ordinario
+  viene bloccato in quei casi. Le aliquote dell'apprendistato, le detrazioni
+  specifiche della fascia 15–28 mila euro e altri casi contrattuali richiedono
+  una fase ulteriore. Le formule rimangono didattiche, non certificate per
+  elaborare buste reali. I controlli applicativi sui duplicati non garantiscono
+  ancora l'esclusione di due richieste concorrenti.
+- Protezioni accesso: in produzione impostare una SECRET_KEY casuale e persistente;
+  limitazione dei tentativi, cookie protetti e avviso sull'uso di dati fittizi.
+  Il motore delle formule ha limiti di esecuzione ma non è una sandbox isolata.
+- Test di regressione dedicati in tests/test_audit_claude.py.

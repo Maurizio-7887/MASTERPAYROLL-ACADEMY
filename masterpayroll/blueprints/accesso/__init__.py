@@ -12,14 +12,20 @@ def login():
         return redirect(url_for("cruscotto.dashboard"))
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
+        from ...limite_accessi import bloccato, fallito, riuscito
+        if bloccato(username):
+            flash("Troppi tentativi. Riprova fra 10 minuti.", "danger")
+            return render_template("accesso/login.html"), 429
         user = User.query.filter_by(username=username).first()
         if user and user.is_active and user.check_password(request.form.get("password", "")):
+            riuscito(username)
             login_user(user)
             session.pop("ws_view", None)
             nxt = request.args.get("next")
             if nxt and nxt.startswith("/") and not nxt.startswith("//"):
                 return redirect(nxt)
             return redirect(url_for("cruscotto.dashboard"))
+        fallito(username)
         flash("Utente o password non validi.", "danger")
     return render_template("accesso/login.html")
 

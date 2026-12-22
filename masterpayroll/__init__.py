@@ -37,8 +37,8 @@ def _db_url():
 
 
 def _fallback_secret():
-    """Senza SECRET_KEY tutti i worker devono comunque condividere la stessa chiave."""
-    return hashlib.sha256(("masterpayroll-" + _db_url()).encode()).hexdigest()
+    """Chiave casuale per la sola esecuzione locale; in produzione usare SECRET_KEY."""
+    return secrets.token_urlsafe(32)
 
 
 def euro(value, decimals=2):
@@ -83,12 +83,15 @@ def data(d, fmt="%d/%m/%Y"):
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    if not test_config and (os.environ.get("DATABASE_URL") or os.environ.get("RAILWAY_ENVIRONMENT")) and not os.environ.get("SECRET_KEY"):
+        raise RuntimeError("SECRET_KEY obbligatoria nell’ambiente di produzione.")
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY") or _fallback_secret(),
         SQLALCHEMY_DATABASE_URI=_db_url(),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
         SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=bool(os.environ.get("DATABASE_URL")) and os.environ.get("COOKIE_SICURO", "1") == "1",
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=8 * 1024 * 1024,  # documenti dei dipendenti: file fino a 5 MB
         ADMIN_USERNAME=os.environ.get("ADMIN_USERNAME", "docente"),
@@ -158,8 +161,7 @@ def _ensure_admin(app):
     pwd = app.config["ADMIN_PASSWORD"]
     if not pwd:
         pwd = secrets.token_urlsafe(9)
-        app.logger.warning("ADMIN_PASSWORD non impostata: password docente generata = %s", pwd)
-        print(f"[MasterPayroll] Utente docente '{username}' creato con password: {pwd}", flush=True)
+        app.logger.warning("ADMIN_PASSWORD non impostata: configurarla per accedere come docente.")
     user = User(username=username, display_name="Docente", role="docente")
     user.set_password(pwd)
     db.session.add(user)
@@ -182,7 +184,8 @@ def ensure_workspace(user):
         db.session.commit()
     if not Parametro.query.filter_by(workspace_id=ws.id).first():
         seed_workspace(ws)
-    elif not Parametro.query.filter_by(workspace_id=ws.id, codice="SCADENZE_PREAVVISO_GG").first():
+    elif any(not Parametro.query.filter_by(workspace_id=ws.id, codice=k).first()
+             for k in ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2")):
         from .seed import upgrade_workspace
         upgrade_workspace(ws)  # ambiente creato con una versione precedente: si aggiunge ciò che manca
     return ws

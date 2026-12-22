@@ -700,6 +700,15 @@ class ProgressivoAnnuo(db.Model):
     employee = db.relationship("Employee")
 
 
+class ProgressivoTrattamento(db.Model):
+    """Credito integrativo importato: separato per non alterare progressivi storici esistenti."""
+    __tablename__ = "progressivi_trattamento"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    progressivo_id = db.Column(db.Integer, db.ForeignKey("progressivi_annui.id", ondelete="CASCADE"), nullable=False, unique=True)
+    importo = db.Column(db.Float, nullable=False)
+
+
 class Cessazione(db.Model):
     """Cessazione del rapporto di lavoro: prospetto del TFR e busta di liquidazione (struttura IT_CESS)."""
     __tablename__ = "cessazioni"
@@ -873,8 +882,16 @@ class AiStato(db.Model):
     __table_args__ = (db.UniqueConstraint("workspace_id", "chiave", name="uq_ai_stato_ws_chiave"),)
 
 
-WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
+WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
                     Leave, Familiare, Contract, Employee, RuleInput, SalaryRule, PayrollStructure,
                     SalaryRuleCategory, ContributionRegister, Partner, ResourceCalendarLeave,
                     ResourceCalendarAttendance, ResourceCalendar, LeaveType, Livello, Parametro,
                     ScaglioneIrpef]
+
+
+class TentativoAccesso(db.Model):
+    """Tentativi falliti: chiave pseudonimizzata, finestra breve; nessuna password o IP in chiaro."""
+    __tablename__ = "tentativi_accesso"
+    id = db.Column(db.Integer, primary_key=True)
+    chiave = db.Column(db.String(64), nullable=False, index=True)
+    il = db.Column(db.DateTime, nullable=False, index=True)

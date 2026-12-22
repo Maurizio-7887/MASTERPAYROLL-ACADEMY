@@ -60,17 +60,29 @@ def versioni_del_mese(employee, d1, d2):
     return sorted(out, key=lambda x: x[0].date_start)
 
 
-def part_time_mese(employee, contract, d1, d2):
-    """Percentuale di part-time del mese pesata sui giorni delle versioni del contratto (mese commerciale).
+def frazione_mese(employee, contract, d1, d2):
+    """Quota di giorni lavorabili coperti, senza ridurre il mese di una trasformazione continua.
+    Convenzione didattica: calendario contrattuale, non un divisore CCNL universale.
+    """
+    import calendar
+    dal = d1.replace(day=1)
+    al = d2.replace(day=calendar.monthrange(d2.year, d2.month)[1])
+    cal = contract.resource_calendar or employee.resource_calendar
+    def lavorabile(d):
+        return bool(attendance_intervals(cal, d)) if cal else d.weekday() < 5
+    vers = versioni_del_mese(employee, d1, d2)
+    cv = [c for c, _ in vers] or [contract]
+    giorni = [d for d in daterange(dal, al) if lavorabile(d)]
+    coperti = sum(d1 <= d <= d2 and any(c.date_start <= d <= (c.date_end or d2) for c in cv) for d in giorni)
+    return coperti / len(giorni) if giorni else 0.0
 
-    Un solo contratto nel mese → la sua percentuale. Trasformazione a metà mese (es. 50% fino al 15, 100% dal 16)
-    → media pesata sui giorni: 15/30 × 50 + 15/30 × 100 = 75%. Ingressi/uscite a metà mese non riducono la paga
-    (come prima): la media è sui giorni coperti dai contratti."""
+
+def part_time_mese(employee, contract, d1, d2):
+    """Media pesata sulle versioni contrattuali, con quota lavorabile per ingressi/uscite."""
     vers = versioni_del_mese(employee, d1, d2) if employee else []
     tot = sum(g for _, g in vers)
-    if len(vers) < 2 or not tot:
-        return contract.part_time or 100.0
-    return round(sum((c.part_time or 100.0) * g for c, g in vers) / tot, 4)
+    pt = sum((c.part_time or 100.0) * g for c, g in vers) / tot if tot else (contract.part_time or 100.0)
+    return round(pt * frazione_mese(employee, contract, d1, d2), 8)
 
 
 def attendance_intervals(calendar, day):
@@ -193,6 +205,9 @@ def malattia_periodo(employee, contract, day_from, day_to, perc1=50.0, perc2=66.
     from .models import LeaveType
     out = {"carenza": 0, "gg50": 0, "gg67": 0, "rmg": 0.0, "importo": 0.0, "eventi": []}
     if not contract:
+        return out
+    # Azienda didattica metalmeccanica industria: niente indennità INPS agli impiegati/quadri.
+    if employee.qualifica in ("impiegato", "quadro", "dirigente"):
         return out
     rmg = round(contract.retribuzione_mensile / 30, 2)
     out["rmg"] = rmg

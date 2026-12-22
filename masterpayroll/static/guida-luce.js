@@ -108,7 +108,15 @@
     if (r.bottom + m + b.height < innerHeight) { y = r.bottom + m; sopra = false; }
     else if (r.top - m - b.height > 0) { y = r.top - m - b.height; sopra = true; }
     else { y = Math.max(8, innerHeight - b.height - 8); sopra = false; }
-    var x = Math.min(Math.max(8, r.left + r.width / 2 - b.width / 2), innerWidth - b.width - 8);
+    // La nuvoletta non deve mai coprire la guida laterale o la sua area di lettura.
+    var guida = box.getBoundingClientRect();
+    var limite = (guida.left > 80 && guida.width < innerWidth * .6) ? guida.left : innerWidth;
+    if (box.contains(el) || limite < b.width + 16) { bolla.hidden = true; return; }
+    var x = Math.max(8, Math.min(r.left + r.width / 2 - b.width / 2, limite - b.width - 8));
+    if (guida.width >= innerWidth * .6 && guida.top > 0) {
+      if (y + b.height > guida.top) y = Math.max(8, guida.top - b.height - 8);
+      if (y + b.height > guida.top) { bolla.hidden = true; return; }
+    }
     bolla.style.left = (x + scrollX) + 'px'; bolla.style.top = (y + scrollY) + 'px';
     bolla.style.setProperty('--freccia', Math.min(Math.max(16, r.left + r.width / 2 - x), b.width - 16) + 'px');
     bolla.classList.toggle('sopra', sopra); bolla.classList.toggle('sotto', !sopra);

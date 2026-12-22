@@ -94,6 +94,8 @@ def test_regola_nuova_con_figlia(docente, ws):
                                          "amount_select": "code", "amount_python_compute": "__import__('os')"})
     assert r.status_code == 200 and "non ammesso" in r.get_data(as_text=True)
     run = PayslipRun.query.filter_by(workspace_id=ws.id).first()
+    # Una busta di un lotto chiuso non può essere ricalcolata: riapertura esplicita.
+    docente.post(f"/runs/{run.id}", data={"action": "draft_payslip_run"})
     for s in run.slip_ids:
         s.state = "verify"
     db.session.commit()

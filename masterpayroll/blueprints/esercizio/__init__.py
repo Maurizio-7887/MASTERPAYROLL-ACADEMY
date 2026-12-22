@@ -295,6 +295,21 @@ def attivo():
     return cod if cod in ESERCIZI else DEFAULT
 
 
+def pagina_del_passo(ep, corrente):
+    """I passaggi comprendono la navigazione dall'elenco alle schede di dettaglio."""
+    if ep == corrente:
+        return True
+    gruppi = {"gruppi.runs", "gruppi.run_new", "gruppi.run"}
+    buste = {"buste_paga.payslips", "buste_paga.payslip", "buste_paga.payslip_new", "buste_paga.payslip_lines_of"}
+    if ep in gruppi:
+        return corrente in gruppi | buste
+    if ep in buste:
+        return corrente in buste
+    # Le anagrafiche/elenco comprendono le proprie schede, non altre aree.
+    famiglie = {"dipendenti", "contratti", "assenze", "formazione", "cessazioni"}
+    return bool(corrente and ep.split(".")[0] in famiglie and ep.split(".")[0] == corrente.split(".")[0])
+
+
 @bp.app_context_processor
 def _finestra():
     if not current_user.is_authenticated or getattr(g, "ws", None) is None or request.blueprint in ("accesso", "docente"):
@@ -311,7 +326,7 @@ def _finestra():
             href = url_for(p["ep"], **p["args"])
         except Exception:
             href = "#"
-        passi.append(dict(p, stato=s, href=href, check=p["check"] is not None, qui=request.endpoint == p["ep"],
+        passi.append(dict(p, stato=s, href=href, check=p["check"] is not None, qui=pagina_del_passo(p["ep"], request.endpoint),
                           perche=SPIEGAZIONI.get(p["id"], "")))
     return {"guida": {"codice": cod, "titolo": es["titolo"], "passi": passi, "corrente": corrente,
                       "fatti": sum(1 for s in stati if s), "totale": len(passi),
