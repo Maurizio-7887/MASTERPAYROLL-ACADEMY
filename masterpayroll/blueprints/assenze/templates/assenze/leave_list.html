@@ -18,7 +18,7 @@
     <tr class="click" data-href="{{ url_for('assenze.leave', leave_id=lv.id) }}"><td>{{ lv.employee.name }}</td><td><span class="badge" style="background:{{ lv.holiday_status.color }}">{{ lv.holiday_status.name }}</span></td><td class="code">{{ lv.holiday_status.code }}</td>
       <td>{{ lv.date_from|data }}</td><td>{{ lv.date_to|data }}</td><td class="small">{% if lv.request_unit_hours %}{{ lv.hour_from|num }} - {{ lv.hour_to|num }}{% else %}giorno intero{% endif %}</td>
       <td class="num">{{ durate[lv.id][0]|num }}</td><td class="num">{{ durate[lv.id][1]|num }}</td><td class="small">{{ lv.name }}</td><td>{{ badge(lv.state, labels) }}</td>
-      <td class="text-nowrap"><form method="post" class="d-inline">{{ csrf() }}<input type="hidden" name="leave_id" value="{{ lv.id }}">
+      <td class="text-nowrap">{% if lv.holiday_status.code in ('INF','CONG') %}<a class="btn btn-sm btn-outline-primary py-0" href="{{url_for('assenze.indennita',leave_id=lv.id)}}">Pratica</a> {% endif %}<form method="post" class="d-inline">{{ csrf() }}<input type="hidden" name="leave_id" value="{{ lv.id }}">
         {% if lv.state != 'validate' %}<button class="btn btn-sm btn-outline-success py-0" name="action" value="validate">Approva</button>{% endif %}
         {% if lv.state != 'refuse' %}<button class="btn btn-sm btn-outline-secondary py-0" name="action" value="refuse">Rifiuta</button>{% endif %}
         <button class="btn btn-sm btn-link text-danger py-0" name="action" value="delete" data-confirm="Eliminare l'assenza?"><i class="bi bi-trash"></i></button></form></td></tr>

@@ -5,7 +5,7 @@ from datetime import date
 from flask import flash, g, redirect, render_template, request, url_for
 from ... import payroll
 from ...hr_service import leave_duration
-from ...models import (Employee, Leave, LeaveType, ResourceCalendar, ResourceCalendarLeave, db)
+from ...models import (Employee, Leave, LeaveType, PraticaIndennita, ResourceCalendar, ResourceCalendarLeave, db)
 from ..comune import (f_bool, f_date, f_float, f_id, f_int, f_str, handle_user_error, ws_get, ws_query)
 
 from ..comune import area
@@ -60,6 +60,9 @@ def leave(leave_id=None):
         if lv is None:
             lv = Leave(workspace_id=g.ws.id, state="confirm", date_from=d1, date_to=d2)
             db.session.add(lv)
+        if lv.id and ws_query(PraticaIndennita).filter_by(leave_id=lv.id).first() and (
+                lv.employee_id != emp.id or lv.holiday_status_id != ltype.id or lv.date_from != d1 or lv.date_to != d2):
+            raise payroll.UserError("L'assenza ha già una pratica: mantieni dati e date, o crea una nuova assenza corretta.")
         lv.employee, lv.holiday_status = emp, ltype
         lv.date_from, lv.date_to = d1, d2
         lv.request_unit_hours = f_bool("request_unit_hours")
@@ -72,11 +75,54 @@ def leave(leave_id=None):
             lv.state = "validate"
         db.session.commit()
         flash("Assenza salvata.", "success")
+        if ltype.code in ("INF", "CONG"):
+            return redirect(url_for("assenze.indennita", leave_id=lv.id))
         return redirect(url_for("assenze.leaves"))
     return render_template("assenze/leave_form.html", lv=lv, employees=ws_query(Employee).filter_by(active=True)
                            .order_by(Employee.last_name).all(),
                            types=ws_query(LeaveType).filter_by(active=True).order_by(LeaveType.sequence).all(),
                            emp_id=request.args.get("employee_id", type=int))
+
+
+@bp.route("/leaves/<int:leave_id>/indennita", methods=["GET", "POST"])
+@handle_user_error
+def indennita(leave_id):
+    from calendar import monthrange
+    from math import isfinite
+    lv = ws_get(Leave, leave_id)
+    if lv.holiday_status.code not in ("INF", "CONG"):
+        raise payroll.UserError("La pratica si usa solo per infortunio e congedo parentale.")
+    if request.method == "POST":
+        mese = f_date("mese")
+        if not mese:
+            raise payroll.UserError("Indica il primo giorno del mese di competenza.")
+        mese = mese.replace(day=1)
+        fine = mese.replace(day=monthrange(mese.year, mese.month)[1])
+        giorni = (min(lv.date_to, fine) - max(lv.date_from, mese)).days + 1
+        if giorni <= 0 or lv.request_unit_hours:
+            raise payroll.UserError("Il mese deve intersecare l'assenza di giorni interi.")
+        rmg, aliquota = f_float("rmg"), f_float("aliquota")
+        carenza, integrazione = f_float("carenza_pct"), f_float("integrazione_pct")
+        pagabili = f_int("giorni_indennizzabili")
+        if not all(isfinite(x) for x in (rmg, aliquota, carenza, integrazione)) or not 0 < rmg <= 10000:
+            raise payroll.UserError("Controlla la base giornaliera della pratica.")
+        if not 60 <= carenza <= 100 or not 0 <= integrazione <= 100:
+            raise payroll.UserError("Controlla percentuali carenza e integrazione.")
+        if aliquota not in (0., 30., 80.) or not 0 <= pagabili <= giorni or (lv.holiday_status.code == "CONG" and aliquota > 0 and not pagabili):
+            raise payroll.UserError("Aliquota e giorni indennizzabili non coerenti con il periodo.")
+        if not f_bool("conferma_pratica"):
+            raise payroll.UserError("Conferma di aver verificato il fascicolo didattico.")
+        p = ws_query(PraticaIndennita).filter_by(leave_id=lv.id, mese=mese).first()
+        if p is None:
+            p = PraticaIndennita(workspace_id=g.ws.id, leave_id=lv.id, mese=mese)
+            db.session.add(p)
+        p.rmg, p.aliquota, p.giorni_indennizzabili = rmg, aliquota, pagabili
+        p.carenza_pct, p.integrazione_pct = carenza, integrazione
+        db.session.commit()
+        flash("Pratica salvata. Ricalcola il cedolino del mese: le buste confermate non cambiano.", "success")
+        return redirect(url_for("assenze.indennita", leave_id=lv.id))
+    return render_template("assenze/indennita.html", lv=lv, pratiche=ws_query(PraticaIndennita)
+                           .filter_by(leave_id=lv.id).order_by(PraticaIndennita.mese).all())
 
 
 @bp.route("/leave-types", methods=["GET", "POST"])

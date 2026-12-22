@@ -2,8 +2,11 @@
 
 Una cartella per attività: le pagine HTML sono in templates/f24/."""
 from collections import defaultdict
+import csv
+import io
+import zipfile
 from datetime import date
-from flask import Response, abort, render_template, request
+from flask import Response, abort, g, render_template, request
 from ...models import (ContributionRegister, Payslip, month_bounds)
 from ..comune import ws_query
 
@@ -104,7 +107,7 @@ def adempimenti_lab():
         r = righe.setdefault(slip.employee_id, {"matricola": slip.employee.registration_number or "",
                  "nome": slip.employee.name, "imponibile": 0., "dip": 0., "azienda": 0., "anticipi": 0.})
         for campo, codici in (("imponibile", ("IMP_PREV",)), ("dip", ("INPS_DIP", "INPS_AGG")),
-                                ("azienda", ("INPS_DITTA",)), ("anticipi", ("MAL_INPS",))):
+                                ("azienda", ("INPS_DITTA",)), ("anticipi", ("MAL_INPS", "CONG_INPS"))):
             r[campo] += sign * (-1 if campo == "dip" else 1) * sum(ln.total for ln in slip.line_ids if ln.code in codici)
     elenco = sorted(righe.values(), key=lambda r: (r["matricola"], r["nome"]))
     tot = {k: round(sum(r[k] for r in elenco), 2) for k in ("imponibile", "dip", "azienda", "anticipi")}
@@ -112,5 +115,57 @@ def adempimenti_lab():
     movimenti = _movimenti_registri(annuali, regs)
     ritenute = [(regs[rid], val) for rid, val in sorted(movimenti.items()) if regs[rid].f24_sezione == "erario"]
     mesi_presenti = sorted({s.date_from.month for s in annuali})
-    return render_template("f24/adempimenti_lab.html", anno=anno, mese=mese, elenco=elenco, tot=tot,
+    from ...riepiloghi import dati_cu, dipendenti_anno
+    cu = [(e, dati_cu(e, anno, g.ws.id)) for e in dipendenti_anno(g.ws.id, anno)]
+    m_reg = _movimenti_registri(mensili, regs)
+    f24_righe = [(regs[rid], val) for rid, val in sorted(m_reg.items()) if regs[rid].f24_sezione in ("inps", "erario")]
+    f24_saldo = round(sum(v if r.f24_tipo == "debito" else -v for r,v in f24_righe), 2)
+    inail = sum(val for rid,val in movimenti.items() if regs[rid].f24_sezione == "inail")
+    inail_base = sum((-1 if s.credit_note else 1)*s.get_salary_line_total("IMP_PREV") for s in annuali
+                     if s.contract and s.contract.contract_type != "apprendistato")
+    if request.args.get("formato") == "zip":
+        def csv_bytes(headers, rows):
+            out = io.StringIO()
+            w = csv.writer(out, delimiter=";")
+            w.writerow(headers)
+            def cell(v):
+                if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")):
+                    return "'" + v
+                return v
+            w.writerows([[cell(v) for v in row] for row in rows])
+            return out.getvalue().encode("utf-8-sig")
+        zbuf = io.BytesIO()
+        with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
+            fields = ("matricola", "nome", "imponibile", "dip", "azienda", "anticipi")
+            z.writestr("01_unimens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
+            z.writestr("02_F24_DATI_LAB.csv", csv_bytes(["sezione","registro","codice","tipo","movimento"],
+                     ([r.f24_sezione,r.name,r.f24_codice,r.f24_tipo,v] for r,v in f24_righe)))
+            campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR")
+            z.writestr("03_CU_DATI_LAB.csv", csv_bytes(["matricola","dipendente", *campi_cu],
+                     ([e.registration_number,e.name,*(d.get(k,0) for k in campi_cu)] for e,d in cu)))
+            z.writestr("04_770_DATI_LAB.csv", csv_bytes(["registro","codice","tipo","movimento_annuale"],
+                     ([r.name,r.f24_codice,r.f24_tipo,v] for r,v in ritenute)))
+            z.writestr("05_INAIL_DATI_LAB.csv", csv_bytes(["anno","imponibile_non_apprendisti","ratei_inail_registrati"],
+                     [[anno,round(inail_base,2),round(inail,2)]]))
+            z.writestr("06_LUL_RIGHE_CEDOLINI_LAB.csv", csv_bytes(["matricola","cedolino","dal","al","segno","codice_voce","descrizione","totale"],
+                     ([s.employee.registration_number,s.number,s.date_from,s.date_to,-1 if s.credit_note else 1,ln.code,ln.name,
+                       round(ln.total*(-1 if s.credit_note else 1),2)] for s in mensili for ln in s.line_ids)))
+            z.writestr("LEGGIMI.txt", f"SOLO LABORATORIO - NON INVIARE AGLI ENTI. Anno {anno}, mese {mese}. Mesi con cedolini: {mesi_presenti}. "
+                       f"Saldo F24 teorico: {f24_saldo:.2f}. Non contiene quietanze o pagamenti reali, dichiarazioni ufficiali o controlli ministeriali. "
+                       "CU include i progressivi disponibili; 770 e INAIL includono solo cedolini confermati. LUL: righe di busta, non libro unico ufficiale. "
+                       "Per INAIL occorrono basi di calcolo ufficiali, PAT, tasso, agevolazioni, rata e regolazione. "
+                       "Controllare i mesi mancanti, i dati di identificazione e gli eventi particolari prima di simulare la consegna.")
+        return Response(zbuf.getvalue(), mimetype="application/zip", headers={"Content-Disposition": f'attachment; filename="dossier_paghe_LAB_{anno}_{mese:02d}.zip"'})
+    # Verifica formativa del saldo riportato da una quietanza fittizia: nessun versamento registrato.
+    import math
+    prova = request.args.get("saldo_prova", "").replace(",", ".")
+    esito = None
+    if prova:
+        try:
+            v = float(prova)
+            esito = "Quadratura corretta." if math.isfinite(v) and abs(v-f24_saldo) < .011 else "Saldo non coerente: ricontrolla debiti e crediti."
+        except ValueError:
+            esito = "Inserisci un importo numerico."
+    return render_template("f24/adempimenti_lab.html", f24_saldo=f24_saldo, esito=esito, inail=inail, inail_base=inail_base, cu=cu,
+                           anno=anno, mese=mese, elenco=elenco, tot=tot,
                            ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali)

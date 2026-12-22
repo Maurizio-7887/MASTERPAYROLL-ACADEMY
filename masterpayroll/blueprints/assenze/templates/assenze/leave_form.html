@@ -14,5 +14,6 @@
   {% call row("Descrizione") %}<input name="name" value="{{ lv.name if lv }}" class="form-control form-control-sm">{% endcall %}
   {% call row("Approva subito") %}<input type="checkbox" class="form-check-input" name="approva" {{ 'checked' if not lv or lv.state == 'validate' }}>{% endcall %}
   <button class="btn btn-primary mt-2">Salva</button>
+  {% if lv and lv.holiday_status.code in ('INF','CONG') %}<a class="btn btn-outline-primary mt-2" href="{{url_for('assenze.indennita', leave_id=lv.id)}}">Apri pratica indennità</a>{% endif %}
 </form>
 {% endblock %}

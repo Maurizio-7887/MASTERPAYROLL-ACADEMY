@@ -2,7 +2,7 @@
 {% block title %}Laboratorio adempimenti · MasterPayroll{% endblock %}
 {% block content %}
 <div class="mb-3">
-  <h1 class="h4">Laboratorio adempimenti: UniEmens e 770</h1>
+  <h1 class="h4">Laboratorio adempimenti: dall’elaborazione alla verifica</h1>
   <div class="alert alert-warning">Simulazione formativa: riepiloghi di controllo dei cedolini salvati, non dichiarazioni ufficiali, non tracciati telematici. Nessun dato viene inviato a INPS o Agenzia delle Entrate.</div>
 </div>
 <form method="get" class="card card-body d-flex flex-row flex-wrap gap-3 align-items-end mb-3">
@@ -11,7 +11,7 @@
   <button class="btn btn-primary">Calcola riepiloghi</button>
 </form>
 <section class="card mb-3"><div class="card-header"><strong>1 · Preparazione dati previdenziali mensili (laboratorio UniEmens)</strong></div><div class="card-body">
-  <p>Parti dalle buste in stato Completata. Controlla imponibile, contributi dei dipendenti, contributi aziendali e indennità di malattia anticipate. Eventuali note di credito rettificano gli importi.</p>
+  <p>Parti dalle buste in stato Completata. Controlla imponibile, contributi dei dipendenti, contributi aziendali e indennità INPS anticipate (malattia e congedo parentale). Eventuali note di credito rettificano gli importi.</p>
   {% if mensili %}
   <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Matricola</th><th>Dipendente</th><th class="num">Imponibile €</th><th class="num">INPS dip. €</th><th class="num">INPS azienda €</th><th class="num">Anticipi €</th></tr></thead><tbody>
   {% for r in elenco %}<tr><td>{{r.matricola}}</td><td>{{r.nome}}</td><td class="num">{{r.imponibile|euro}}</td><td class="num">{{r.dip|euro}}</td><td class="num">{{r.azienda|euro}}</td><td class="num">{{r.anticipi|euro}}</td></tr>{% endfor %}
@@ -28,5 +28,16 @@
   </tbody></table></div>
   <p>Una rettifica può ridurre un debito o credito del registro. Il prospetto non contiene i versamenti effettivi, che andrebbero verificati separatamente. Confronta la <a href="{{url_for('cu.certificazione', anno=anno)}}">CU didattica</a> e la <a href="{{url_for('contabilita.prima_nota_paghe', anno=anno, mese=mese)}}">prima nota del mese</a>.</p>
   {% else %}<p class="text-muted">Nessun cedolino completato in questo anno.</p>{% endif %}
+</div></section>
+<section class="card mb-3"><div class="card-header"><strong>3 · F24: verifica della quadratura mensile</strong></div><div class="card-body">
+  <p>Apri il <a href="{{url_for('f24.f24',anno=anno,mese=mese)}}">prospetto F24 del mese</a>, sottrai i crediti dai debiti e riporta il saldo della quietanza fittizia. Nessun pagamento reale.</p>
+  <form method="get" class="d-flex flex-wrap gap-2"><input type="hidden" name="anno" value="{{anno}}"><input type="hidden" name="mese" value="{{mese}}"><label class="form-label">Saldo € <input name="saldo_prova" class="form-control" inputmode="decimal" required></label><button class="btn btn-primary align-self-end">Verifica</button></form>
+  {% if esito %}<p role="status" class="mt-2">{{esito}}</p>{% endif %}
+</div></section>
+<section class="card mb-3"><div class="card-header"><strong>4 · CU, LUL e INAIL</strong></div><div class="card-body">
+  <p>CU: {{cu|length}} dipendenti nell'anno. Confronta la <a href="{{url_for('cu.certificazione',anno=anno)}}">certificazione didattica</a> con progressivi e ritenute. Per l'INAIL sui soli cedolini elaborati, imponibile non apprendisti € {{inail_base|euro}}, ratei premio € {{inail|euro}}. Il rateo non è l'autoliquidazione: verifica PAT, basi, rata e regolazione.</p>
+  <p>Consulta Libro unico dal menu e riconcilia presenze e righe del cedolino. Il dossier comprende dati di lavoro, non un LUL vidimato né dichiarazioni fiscali.</p>
+  <a class="btn btn-primary" href="{{url_for('f24.adempimenti_lab',anno=anno,mese=mese,formato='zip')}}">Scarica dossier di esercitazione (6 prospetti CSV)</a>
+  <p class="small mt-3">Fonti: <a href="https://www.inps.it/it/it/inps-comunica/diritti-e-obblighi-in-materia-di-sicurezza-sociale-nell-unione-e/per-le-imprese/Denuncia-UNIEMENS-ed-Estratto-Conto-contributivo-del-lavoratore.html" target="_blank" rel="noopener">UniEmens INPS</a> · <a href="https://www.agenziaentrate.gov.it/portale/certificazione-unica-2026/che-cos-enti" target="_blank" rel="noopener">CU (modello 2026 per redditi 2025)</a> · <a href="https://www.inail.it/portale/assicurazione/it/Datore-di-Lavoro/Impresa-con-dipendenti-industria-artigianato-terziario-altre-attivita/pagamento-premio-assicurativo-e-regolarita-impresa-con-dipendenti/autoliquidazione-impresa-con-dipendenti/servizi-telematici-autoliquidazione-impresa-con-dipendenti.html" target="_blank" rel="noopener">INAIL</a>.</p>
 </div></section>
 {% endblock %}

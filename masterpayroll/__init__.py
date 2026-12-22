@@ -185,7 +185,7 @@ def ensure_workspace(user):
     if not Parametro.query.filter_by(workspace_id=ws.id).first():
         seed_workspace(ws)
     elif any(not Parametro.query.filter_by(workspace_id=ws.id, codice=k).first()
-             for k in ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2")):
+             for k in ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3")):
         from .seed import upgrade_workspace
         upgrade_workspace(ws)  # ambiente creato con una versione precedente: si aggiunge ciò che manca
     return ws

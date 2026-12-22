@@ -709,6 +709,21 @@ class ProgressivoTrattamento(db.Model):
     importo = db.Column(db.Float, nullable=False)
 
 
+class PraticaIndennita(db.Model):
+    """Fascicolo didattico mensile, separato dalle assenze e dai cedolini preesistenti."""
+    __tablename__ = "pratiche_indennita"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    leave_id = db.Column(db.Integer, db.ForeignKey("leaves.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    rmg = db.Column(db.Float, nullable=False)
+    aliquota = db.Column(db.Float, nullable=False, default=0.)
+    giorni_indennizzabili = db.Column(db.Integer, nullable=False, default=0)
+    carenza_pct = db.Column(db.Float, nullable=False, default=60.)
+    integrazione_pct = db.Column(db.Float, nullable=False, default=0.)
+    __table_args__ = (db.UniqueConstraint("workspace_id", "leave_id", "mese"),)
+
+
 class Cessazione(db.Model):
     """Cessazione del rapporto di lavoro: prospetto del TFR e busta di liquidazione (struttura IT_CESS)."""
     __tablename__ = "cessazioni"
@@ -882,7 +897,7 @@ class AiStato(db.Model):
     __table_args__ = (db.UniqueConstraint("workspace_id", "chiave", name="uq_ai_stato_ws_chiave"),)
 
 
-WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
+WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, PraticaIndennita, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
                     Leave, Familiare, Contract, Employee, RuleInput, SalaryRule, PayrollStructure,
                     SalaryRuleCategory, ContributionRegister, Partner, ResourceCalendarLeave,
                     ResourceCalendarAttendance, ResourceCalendar, LeaveType, Livello, Parametro,

@@ -175,9 +175,16 @@ def _amount_fix(rule, localdict):
 
 def _amount_percentage(rule, localdict):
     try:
+        rate = rule.amount_percentage or 0.
+        if rule.code in ("INPS_DIP", "INPS_DITTA") and rule.amount_percentage_base == "IMP_PREV":
+            p = localdict.get("payroll")
+            if p is not None and p.apprendista:
+                if rule.code == "INPS_DIP" and rate == -9.19:
+                    rate = -p.app_dip
+                elif rule.code == "INPS_DITTA" and rate == 29.58:
+                    rate = p.app_ditta
         return {"name": rule.name, "quantity": float(safe_eval(rule.quantity or "1.0", localdict)),
-                "rate": rule.amount_percentage or 0.0,
-                "amount": float(safe_eval(rule.amount_percentage_base or "0", localdict))}
+                "rate": rate, "amount": float(safe_eval(rule.amount_percentage_base or "0", localdict))}
     except (SafeEvalError, TypeError, ValueError) as ex:
         raise _rule_error("Base percentuale o quantità errata", rule, localdict, ex) from None
 
@@ -314,7 +321,17 @@ def get_payroll_dict(slip, contracts):
         res["retribuzione_13"] = retribuzione_media_ratei(contract, slip.date_to)
         inps = SalaryRule.query.filter_by(workspace_id=slip.workspace_id, code="INPS_DIP").first()
         aliq = abs(inps.amount_percentage) if inps and inps.amount_select == "percentage" else 9.19
+        from .indennita import aliquote_apprendista, pratiche_periodo
+        applicate = aliquote_apprendista(contract, slip.date_from, res)
+        res.update(apprendista=bool(applicate), app_dip=applicate[0] if applicate else 0., app_ditta=applicate[1] if applicate else 0.)
+        if applicate and aliq == 9.19:
+            aliq = applicate[0]
+        if applicate and (not all(math.isfinite(x) and 0 <= x <= 100 for x in applicate)):
+            raise UserError("Controlla le aliquote dell'apprendistato in Impostazioni / Tabelle.")
         res["reddito_ordinario_annuo"] = round(contract.retribuzione_mensile * 12 * (1 - aliq / 100), 2)
+        res.update(inf_rid=0., inf_ditta=0., inf_inail=0., cong_rid=0., cong_ditta=0., cong_inps=0., tfr_assenze=0.)
+        if slip.struct and slip.struct.code == "IT_ORD" and not slip.credit_note:
+            res.update(pratiche_periodo(slip.employee, contract, slip.date_from, slip.date_to))
         # malattia: giorni dell'evento per fascia e indennità a carico INPS anticipata in busta
         from .hr_service import malattia_periodo
         mal = malattia_periodo(slip.employee, contract, slip.date_from, slip.date_to,
@@ -517,12 +534,6 @@ def buste_in_conflitto(slip, soli_confermati=False):
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
     verifica_lotto_aperto(slip)
-    from .models import Leave, LeaveType
-    non_calcolabili = (Leave.query.join(LeaveType, Leave.holiday_status_id == LeaveType.id)
-        .filter(Leave.employee_id == slip.employee_id, Leave.workspace_id == slip.workspace_id, Leave.state == "validate",
-                Leave.date_from <= slip.date_to, Leave.date_to >= slip.date_from, LeaveType.code.in_(("INF", "CONG"))).first())
-    if non_calcolabili and slip.struct and slip.struct.code == "IT_ORD":
-        raise UserError("Infortunio o congedo parentale: indennità specifiche non ancora modellate. Il cedolino non può essere confermato con una paga ordinaria fittizia.")
     old = snapshot(slip)
     lines = get_lines_dict(slip)  # se una regola fallisce solleva UserError e non tocca nulla
     slip.line_ids.clear()  # delete-orphan: le righe vecchie vengono cancellate
@@ -564,12 +575,13 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
     if not without_compute_sheet and not ws.prevent_compute_on_confirm:
         compute_sheet(slip, author)
     if slip.struct and slip.struct.code == "IT_ORD" and not slip.credit_note:
-        from .models import Leave, LeaveType
-        if Leave.query.join(LeaveType, Leave.holiday_status_id == LeaveType.id).filter(
-                Leave.employee_id == slip.employee_id, Leave.workspace_id == slip.workspace_id,
-                Leave.state == "validate", Leave.date_from <= slip.date_to, Leave.date_to >= slip.date_from,
-                LeaveType.code.in_(("INF", "CONG"))).first():
-            raise UserError("Il periodo contiene indennità di infortunio o congedo parentale non modellate.")
+        # Se il cedolino era già calcolato prima della modifica alla pratica, non confermare importi obsoleti.
+        d = get_payroll_dict(slip, get_employee_contracts(slip))
+        for code, k, segno in (("INF_RID", "inf_rid", -1), ("INF_DITTA", "inf_ditta", 1),
+                               ("INF_INAIL", "inf_inail", 1), ("CONG_RID", "cong_rid", -1),
+                               ("CONG_DITTA", "cong_ditta", 1), ("CONG_INPS", "cong_inps", 1)):
+            if abs(slip.get_salary_line_total(code) - segno*d.get(k, 0.)) > 0.011:
+                raise UserError("Pratica indennità modificata: ricalcola il cedolino prima di confermarlo.")
     if not slip.line_ids:
         raise UserError("Calcola il cedolino prima di confermarlo: non contiene righe.")
     old = snapshot(slip)

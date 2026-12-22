@@ -200,3 +200,28 @@ Ogni capitolo mostra una slide introduttiva al primo ingresso nella sessione: co
   limitazione dei tentativi, cookie protetti e avviso sull'uso di dati fittizi.
   Il motore delle formule ha limiti di esecuzione ma non è una sandbox isolata.
 - Test di regressione dedicati in tests/test_audit_claude.py.
+
+### Seconda revisione – pratiche e dossier (dicembre 2026)
+- Ritratto originale di Virgilio incorporato nel tutor e nelle slide.
+- Apprendistato professionalizzante ordinario: base IVS 5,84%, aliquota datoriale
+  per dimensione all'assunzione e anzianità del rapporto, aggiunta NASpI 1,61%;
+  contributi aggiuntivi configurabili in Tabelle (default 0, da verificare per
+  inquadramento, CIG e altre condizioni). Si usa la fascia del primo giorno del
+  periodo: i mesi a cavallo dell'anniversario e i regimi particolari richiedono
+  una pratica distinta. Il premio INAIL ordinario separato non viene duplicato.
+- Assenze > Pratica: per ogni mese si registra RMG verificata, giorni e aliquota;
+  infortunio con pagamento diretto INAIL (informativo), giorno dell'evento,
+  carenza, eventuale integrazione; congedo parentale con anticipazione INPS
+  e 0/30/80%. Si ripristina la retribuzione figurativa per la quota TFR.
+  Modello per mensilizzati a giornate intere continuative, senza riconoscimento
+  automatico del diritto, ore, ricoveri, anticipazione INAIL o tutte le casistiche
+  CCNL. Le aliquote della copertura aziendale vanno impostate dal fascicolo.
+- Quattro nuove esercitazioni in Academy. Gli ambienti già avviati ricevono
+  parametri/regole canoniche aggiuntive, ma non vengono ricalcolati cedolini
+  chiusi. Le formule personalizzate rimangono inalterate.
+- Dossier ZIP di lavoro: sei CSV per UniEmens, F24, CU, 770, INAIL e LUL; verifica
+  saldo F24. I file non sono tracciati telematici certificati, modelli ufficiali,
+  quietanze, autoliquidazione completa o dichiarazioni da trasmettere.
+- Riferimenti: INPS circolare 108/2018, INPS prospetto congedo parentale 2026,
+  INAIL indennità giornaliera per inabilità temporanea. Validazione professionale
+  necessaria prima di qualsiasi uso reale. Nessun invio esterno.

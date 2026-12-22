@@ -1,7 +1,7 @@
 {# Finestra dell'esercizio guidato, a destra di ogni pagina: un'azione alla volta. #}
 <aside id="guida" class="guida" aria-label="Esercizio passo passo" data-corrente="{{ guida.corrente }}" data-codice="{{ guida.codice }}" data-spazio="{{ guida.spazio }}">
   <div class="guida-testa">
-    <div><div class="guida-titolo"><span class="virgilio-avatar" aria-hidden="true">V</span> Virgilio · il tuo tutor</div>
+    <div><div class="guida-titolo"><img class="virgilio-avatar" src="{{ url_for('static', filename='virgilio.webp') }}" alt="" width="40" height="40"> Virgilio · il tuo tutor</div>
       <div class="guida-sotto">{{ guida.titolo }}</div></div>
     <button type="button" class="btn btn-sm btn-light guida-chiudi" title="Riduci la finestra" aria-label="Riduci la finestra"><i class="bi bi-dash-lg"></i></button>
   </div>
@@ -54,7 +54,7 @@
   </div>
 </aside>
 <dialog id="virgilio-slide" class="virgilio-slide" aria-labelledby="virgilio-slide-titolo">
-  <div class="vi-header"><span class="virgilio-avatar" aria-hidden="true">V</span><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
+  <div class="vi-header"><img class="virgilio-avatar" src="{{ url_for('static', filename='virgilio.webp') }}" alt="" width="40" height="40"><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
   <div class="vi-body"><p class="vi-cap"></p><h2 id="virgilio-slide-titolo"></h2><p class="vi-testo"></p>
     <h3>Cosa faremo insieme</h3><ul class="vi-obiettivi"></ul><p class="vi-risultato"></p>
     <form method="dialog"><button type="submit" class="btn btn-primary">Iniziamo il capitolo</button></form></div>
