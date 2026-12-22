@@ -410,10 +410,18 @@ from . import completo  # noqa: E402  (usa gli aiuti definiti sopra)
 ESERCIZI = {completo.CODICE: {"titolo": completo.TITOLO, "passi": completo.P},
             CODICE: {"titolo": TITOLO, "passi": P}}
 def _app_calcolato():
-    return any(s.contract and s.contract.contract_type=="apprendistato" and s.struct and s.struct.code=="IT_ORD"
-               and s.date_from >= date(2026,10,1) and s.state in ("verify","done") and not s.credit_note
-               and s.get_salary_line_total("IMP_PREV") > 0
-               and abs(abs(s.get_salary_line_total("INPS_DIP")) / s.get_salary_line_total("IMP_PREV") - .0584) < .001 for s in _q(Payslip))
+    # Il laboratorio richiede un confronto nello stesso mese, ancora in revisione.
+    slips = [s for s in _q(Payslip)
+             if s.contract and s.struct and s.struct.code == "IT_ORD"
+             and s.date_from >= date(2026, 10, 1) and s.state == "verify"
+             and not s.credit_note and s.get_salary_line_total("IMP_PREV") > 0]
+    def aliquota(s):
+        return abs(s.get_salary_line_total("INPS_DIP")) / s.get_salary_line_total("IMP_PREV")
+    return any(abs(aliquota(a) - .0584) < .001
+               and any(b.contract.contract_type != "apprendistato"
+                       and b.date_from == a.date_from and b.date_to == a.date_to
+                       and aliquota(b) > aliquota(a) + .001 for b in slips)
+               for a in slips if a.contract.contract_type == "apprendistato")
 
 
 def _indennita_calcolata(codice, codice_riga, importo):
@@ -438,7 +446,7 @@ def _lab_passo(pid,titolo,ep,campi,check,attesa):
 
 ESERCIZI["laboratorio-specialistico"]={"titolo":"Laboratorio specialistico: apprendistato, indennità e adempimenti", "passi":[
     _lab_passo("app","Apprendistato: elabora un nuovo mese","buste_paga.payslips",
-        [("Periodo","Un mese da ottobre 2026 in avanti non confermato"),("Dipendente","Apprendista"),("Calcola","Confronta contributi, netto e costo")],_app_calcolato,"Cedolino ordinario nuovo calcolato con trattenuta INPS."),
+        [("Periodo","Un mese da ottobre 2026 in avanti non confermato"),("Dipendente","Apprendista"),("Calcola","Lascia in revisione sia il cedolino apprendista sia quello ordinario di un altro dipendente nello stesso mese; confronta aliquote INPS, netto e costo")],_app_calcolato,"Due cedolini dello stesso mese in revisione: apprendista con aliquota INPS 5,84% e dipendente ordinario con aliquota superiore."),
     _lab_passo("inf","Infortunio: indennità diretta","assenze.leaves",
         [("Assenza","6 giorni interi in un mese futuro"),("Pratica","RMG 100 €, carenza 60%, integrazione 0%"),("Calcola","Approva, riestrai e calcola; lascia la busta in revisione")],lambda: _indennita_calcolata("INF","INF_INAIL",120),"Riga informativa INAIL 120 €."),
     _lab_passo("cong","Congedo parentale: indennità anticipata","assenze.leaves",
