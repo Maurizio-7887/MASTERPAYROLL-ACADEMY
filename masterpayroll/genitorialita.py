@@ -80,3 +80,50 @@ def riconcilia_cedolino(risultato):
     return dict(variazione_lordo_aziendale=_euro(variazione),
                 variazione_lordo_complessivo=_euro(variazione+r["pagamento_diretto"]),
                 credito_inps=r["credito_inps"], voci=voci)
+
+
+def pratiche_obbligatorie_periodo(employee, contract, d1, d2):
+    """Legge solo fascicoli approvati dello stesso ambiente e dipendente."""
+    from .models import Leave, PraticaGenitorialita
+    from datetime import timedelta
+    if contract.workspace_id != employee.workspace_id or contract.employee_id != employee.id:
+        raise ValueError("Contratto estraneo al dipendente.")
+    if d2 < d1:
+        raise ValueError("Periodo non valido.")
+    eventi = Leave.query.filter_by(workspace_id=employee.workspace_id,
+                                   employee_id=employee.id, state="validate").filter(
+        Leave.date_from <= d2, Leave.date_to >= d1).all()
+    risultati = []
+    occupati = set()
+    for lv in eventi:
+        codice = lv.holiday_status.code
+        if codice not in ("MAT_OBB", "PAT_OBB"):
+            continue
+        if lv.request_unit_hours:
+            raise ValueError("P1 richiede assenze a giornata intera.")
+        a = max(lv.date_from, d1, contract.date_start)
+        b = min(lv.date_to, d2, contract.date_end or d2)
+        while a <= b:
+            mese = a.replace(day=1)
+            ultimo = mese.replace(day=monthrange(mese.year,mese.month)[1])
+            fine = min(b,ultimo)
+            if a != max(lv.date_from,mese) or fine != min(lv.date_to,ultimo):
+                raise ValueError("Fascicolo P1 incompatibile con periodo parziale.")
+            p = PraticaGenitorialita.query.filter_by(workspace_id=employee.workspace_id,
+                                                    leave_id=lv.id,mese=mese).first()
+            atteso = "maternita_obbligatoria" if codice=="MAT_OBB" else "paternita_obbligatoria"
+            if p is None or p.evento != atteso:
+                raise ValueError("Compilare il fascicolo P1 mensile coerente con l'assenza.")
+            for i in range((fine-a).days+1):
+                giorno = a+timedelta(days=i)
+                if giorno in occupati or any(x.id != lv.id and x.date_from <= giorno <= x.date_to for x in eventi):
+                    raise ValueError("Assenze sovrapposte: verificare il fascicolo P1.")
+                occupati.add(giorno)
+            r = calcola_obbligatorio(evento=p.evento, inizio=lv.date_from, fine=lv.date_to,
+                mese=mese, mensile=contract.retribuzione_mensile, rmg=p.rmg,
+                giorni_indennizzabili=p.giorni_indennizzabili, aliquota=p.aliquota,
+                integrazione_pct=p.integrazione_pct, anticipato=p.anticipato,
+                fonte_parametri=p.fonte_parametri)
+            risultati.append(dict(r, leave_id=lv.id, mese=mese.isoformat()))
+            a = fine+timedelta(days=1)
+    return risultati
