@@ -827,3 +827,14 @@ def giornale_p8():
             raise payroll.UserError("Periodo non valido.")
         righe=accantonamenti(g.ws.id,inizio,fine)
     return render_template("assenze/giornale_p8.html",righe=righe,dare=sum(r["dare"] for r in righe),avere=sum(r["avere"] for r in righe))
+
+
+@bp.route("/controllo-mensile")
+@handle_user_error
+def controllo_mensile():
+    from ...controllo_mensile import controllo
+    anno=request.args.get("anno",2027,type=int)
+    mese=request.args.get("mese",7,type=int)
+    if not 2000<=anno<=2100 or not 1<=mese<=12:
+        raise payroll.UserError("Periodo non valido.")
+    return render_template("assenze/controllo_mensile.html",p=controllo(g.ws.id,anno,mese))
