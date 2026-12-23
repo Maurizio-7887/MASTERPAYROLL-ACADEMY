@@ -790,3 +790,25 @@ def riconciliazione_p8():
         except ValueError as exc:
             raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/riconciliazione_p8.html",risultato=risultato)
+
+
+@bp.route("/competenze-p8/registro",methods=["GET","POST"])
+@handle_user_error
+def registro_p8():
+    from flask import abort
+    from ...registro_ratei_p8 import registra,saldo
+    ident=request.args.get("employee_id",type=int)
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        ident=f_id("employee_id")
+        ws_get(Employee,ident)
+        try:
+            registra(g.ws.id,ident,f_date("inizio"),f_date("fine"),f_int("soglia"),f_str("fonte"))
+        except (ValueError,AttributeError) as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        return redirect(url_for("assenze.registro_p8",employee_id=ident))
+    if ident:
+        ws_get(Employee,ident)
+    return render_template("assenze/registro_p8.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),ident=ident,registro=saldo(g.ws.id,ident) if ident else None)
