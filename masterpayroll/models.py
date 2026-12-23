@@ -1338,3 +1338,18 @@ class LiquidazioneP8Lab(db.Model):
     __table_args__=(db.UniqueConstraint("workspace_id","competenza_id"),)
 
 WORKSPACE_MODELS.insert(0,LiquidazioneP8Lab)
+
+
+class ChiusuraMensileLab(db.Model):
+    __tablename__="chiusure_mensili_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    mese=db.Column(db.Date,nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    autore=db.Column(db.String(120),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    riaperta_il=db.Column(db.DateTime)
+    riaperta_da=db.Column(db.String(120))
+    motivo=db.Column(db.Text)
+
+WORKSPACE_MODELS.insert(0,ChiusuraMensileLab)
