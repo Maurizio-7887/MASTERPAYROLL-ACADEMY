@@ -376,3 +376,21 @@ def trattenute_terzi():
     pratiche=ws_query(PraticaTerziLab).order_by(PraticaTerziLab.employee_id,PraticaTerziLab.priorita).all()
     return render_template("assenze/trattenute_terzi.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),pratiche=pratiche,
         residui={p.id:residuo(p) for p in pratiche},limiti=ws_query(LimiteTerziLab).all(),rate=ws_query(RataTerziLab).order_by(RataTerziLab.mese.desc()).all())
+
+
+@bp.route("/trattenute-terzi/contabilita",methods=["GET","POST"])
+@handle_user_error
+def contabilita_p4():
+    from flask import abort
+    from ...contabilita_p4 import registra,riconcilia
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        try:
+            registra(g.ws.id,f_id("rata_id"),f_date("data"),f_str("riferimento"),request.form.get("importo","").replace(",","."))
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        flash("Versamento P4 registrato.","success")
+        return redirect(url_for("assenze.contabilita_p4"))
+    return render_template("assenze/contabilita_p4.html",report=riconcilia(g.ws.id))
