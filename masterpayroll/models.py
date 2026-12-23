@@ -1012,3 +1012,53 @@ class TentativoP2(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip),TentativoP2)
+
+
+class PraticaTerziLab(db.Model):
+    __tablename__="pratiche_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    tipo=db.Column(db.String(20),nullable=False)
+    creditore=db.Column(db.String(160),nullable=False)
+    riferimento=db.Column(db.String(80),nullable=False)
+    decorrenza=db.Column(db.Date,nullable=False)
+    debito=db.Column(db.Numeric(14,2),nullable=False)
+    rata=db.Column(db.Numeric(14,2),nullable=False)
+    limite_pct=db.Column(db.Numeric(5,2),nullable=False)
+    priorita=db.Column(db.Integer,nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","riferimento"),
+        db.CheckConstraint("tipo IN ('cessione','delega','pignoramento')"),
+        db.CheckConstraint("debito > 0 AND rata > 0 AND priorita > 0"),
+        db.CheckConstraint("limite_pct >= 0 AND limite_pct <= 100"))
+
+class LimiteTerziLab(db.Model):
+    __tablename__="limiti_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    percentuale=db.Column(db.Numeric(5,2),nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("percentuale >= 0 AND percentuale <= 100"))
+
+class RataTerziLab(db.Model):
+    __tablename__="rate_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    residuo_iniziale=db.Column(db.Numeric(14,2),nullable=False)
+    residuo_finale=db.Column(db.Numeric(14,2),nullable=False)
+    creditore=db.Column(db.String(160),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","mese"),
+        db.UniqueConstraint("workspace_id","pratica_id","cedolino_id"),
+        db.CheckConstraint("importo >= 0 AND residuo_finale >= 0 AND residuo_iniziale = importo + residuo_finale"))
+
+WORKSPACE_MODELS.insert(0,RataTerziLab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),PraticaTerziLab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),LimiteTerziLab)
