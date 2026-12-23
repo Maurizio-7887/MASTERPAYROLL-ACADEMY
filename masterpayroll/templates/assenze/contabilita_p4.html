@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<h1>P4 — Versamenti ai creditori</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<p><a href="{{url_for('assenze.trattenute_terzi')}}">Torna alle pratiche</a></p>
+<h2>Virgilio</h2><p>Seleziona una rata confermata, registra un pagamento parziale con riferimento bancario fittizio, controlla il debito residuo e completa il versamento. Verifica che Dare e Avere coincidano.</p>
+<table class="table"><thead><tr><th>Creditore</th><th>Mese</th><th>Trattenuto</th><th>Versato</th><th>Debito</th><th>Operazione</th></tr></thead><tbody>
+{% for r in report.righe %}<tr><td>{{r.creditore}}</td><td>{{r.mese}}</td><td>{{r.trattenuto}}</td><td>{{r.versato}}</td><td>{{r.debito}}</td><td>{% if r.debito>0 %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="rata_id" value="{{r.rata_id}}"><label>Data<input type="date" name="data" required></label><label>Riferimento<input name="riferimento" maxlength="100" required></label><label>Importo<input type="number" step=".01" min=".01" max="{{r.debito}}" name="importo" required></label><button>Registra versamento</button></form>{% else %}Saldato{% endif %}</td></tr>{% endfor %}</tbody></table>
+<h2>Giornale didattico P4 (prospetto separato)</h2><table class="table"><tr><th>Data</th><th>Conto</th><th>Dare</th><th>Avere</th></tr>{% for r in report.giornale %}<tr><td>{{r.data}}</td><td>{{r.conto}}</td><td>{{r.dare}}</td><td>{{r.avere}}</td></tr>{% endfor %}<tr><th colspan="2">Totale</th><th>{{report.dare}}</th><th>{{report.avere}}</th></tr></table><p>Debito verso creditori: {{report.debito}} € — Differenza Dare/Avere: {{report.dare-report.avere}} €</p>
+{% endblock %}
