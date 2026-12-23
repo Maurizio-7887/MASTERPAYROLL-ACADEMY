@@ -742,3 +742,25 @@ def prospetto_p8():
     if not 2000<=anno<=2100 or not 1<=mese<=12:
         raise payroll.UserError("Periodo non valido.")
     return render_template("assenze/prospetto_p8.html",p=prospetto(g.ws.id,anno,mese),anno=anno,mese=mese)
+
+
+@bp.route("/competenze-p8/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p8():
+    import json
+    from flask import abort
+    from ...models import Payslip,TentativoP8
+    from ...correttore_p8 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        s=ws_get(Payslip,f_id("ident"))
+        try:
+            e=valuta(s,request.form)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.add(TentativoP8(workspace_id=g.ws.id,cedolino_id=s.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        return redirect(url_for("assenze.verifica_p8"))
+    return render_template("assenze/verifica_p8.html",slips=ws_query(Payslip).filter_by(state="done",credit_note=False).all(),tentativi=ws_query(TentativoP8).order_by(TentativoP8.id.desc()).all())
