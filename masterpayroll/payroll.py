@@ -622,7 +622,9 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
         d = get_payroll_dict(slip, get_employee_contracts(slip))
         for code, k, segno in (("INF_RID", "inf_rid", -1), ("INF_DITTA", "inf_ditta", 1),
                                ("INF_INAIL", "inf_inail", 1), ("CONG_RID", "cong_rid", -1),
-                               ("CONG_DITTA", "cong_ditta", 1), ("CONG_INPS", "cong_inps", 1)):
+                               ("CONG_DITTA", "cong_ditta", 1), ("CONG_INPS", "cong_inps", 1),
+                               ("P1_RID", "p1_rid", -1), ("P1_DITTA", "p1_ditta", 1),
+                               ("P1_INPS", "p1_inps", 1), ("P1_DIRETTO", "p1_diretto", 1)):
             if abs(slip.get_salary_line_total(code) - segno*d.get(k, 0.)) > 0.011:
                 raise UserError("Pratica indennità modificata: ricalcola il cedolino prima di confermarlo.")
     if not slip.line_ids:
