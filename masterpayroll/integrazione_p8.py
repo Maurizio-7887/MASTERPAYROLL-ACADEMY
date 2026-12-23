@@ -30,6 +30,9 @@ def voci(slip):
             a=Decimal(r[k])*segno
             if a:
                 out["P8_"+k.upper()+"_"+str(p.id)]=a
+        azienda=Decimal(r.get("azienda",{}).get("contributi_ditta","0"))
+        if azienda:
+            out["P8_DITTA_"+str(p.id)]=azienda
     return out
 
 def applica(slip):
@@ -44,7 +47,7 @@ def applica(slip):
         l=PayslipLine(employee_id=slip.employee_id,contract_id=n.contract_id,code=code,name="Competenza P8: "+code,sequence=498,quantity=1,rate=100,amount=float(a),appears_on_payslip=True)
         l.compute_total()
         slip.line_ids.append(l)
-    n.amount=float(Decimal(str(n.total))+sum(att.values()))
+    n.amount=float(Decimal(str(n.total))+sum(a for code,a in att.items() if not code.startswith("P8_DITTA_")))
     n.quantity=1
     n.rate=100
     n.compute_total()
