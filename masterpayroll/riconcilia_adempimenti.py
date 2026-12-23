@@ -21,12 +21,17 @@ def mensile(ws,anno,mese):
     dip=-voce("INPS_DIP","INPS_AGG")
     azienda=voce("INPS_DITTA")
     anticipi=voce("MAL_INPS","CONG_INPS","P1_INPS","P2_INPS","P3_INPS")
+    from .raccordo_p8 import raccordo
+    p8=raccordo(slips)
+    t=p8["totali"]
+    p8_inps=t["contributi_dipendente"]+t["contributi_ditta"]
+    p8_erario=t["ritenute_ordinarie"]+t["ritenute_separate"]
     righe=[
-        confronta("INPS debiti: prima nota / F24",pn.get("debito_inps",0),reg("inps","debito")),
+        confronta("INPS debiti: prima nota / F24",pn.get("debito_inps",0)+pn.get("p8_contributi",0),reg("inps","debito")+p8_inps),
         confronta("INPS crediti: prima nota / F24",-pn.get("inps_ind",0),reg("inps","credito")),
-        confronta("UniEmens didattico / F24 INPS netto",dip+azienda-anticipi,reg("inps","debito")-reg("inps","credito")),
-        confronta("Erario: ritenute prima nota / F24",pn.get("debito_erario",0),reg("erario","debito")),
+        confronta("UniEmens didattico / F24 INPS netto",dip+azienda-anticipi+p8_inps,reg("inps","debito")-reg("inps","credito")+p8_inps),
+        confronta("Erario: ritenute prima nota / F24",pn.get("debito_erario",0)+pn.get("p8_imposta",0),reg("erario","debito")+p8_erario),
         confronta("Erario: crediti prima nota / F24",-pn.get("crediti_erario",0),reg("erario","credito")),
     ]
     extra=[l.code for s in slips for l in s.line_ids if l.code and l.code.startswith(("P6_","P8_"))]
-    return dict(anno=anno,mese=mese,righe=righe,cedolini=len(slips),imponibile=voce("IMP_PREV"),dip=dip,azienda=azienda,anticipi=anticipi,extra_da_validare=sorted(set(extra)),idoneo=bool(slips) and all(r["quadrato"] for r in righe) and not extra,avviso="SIMULAZIONE DIDATTICA - NON INVIARE. Differenze da analizzare; codici e tracciati ufficiali non certificati.")
+    return dict(anomalie_p8=p8["anomalie"],anno=anno,mese=mese,righe=righe,cedolini=len(slips),imponibile=voce("IMP_PREV"),dip=dip,azienda=azienda,anticipi=anticipi,extra_da_validare=sorted(set(extra)),idoneo=bool(slips) and all(r["quadrato"] for r in righe) and not extra and not p8["anomalie"],avviso="SIMULAZIONE DIDATTICA - NON INVIARE. Differenze da analizzare; codici e tracciati ufficiali non certificati.")
