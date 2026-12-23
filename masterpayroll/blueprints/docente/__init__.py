@@ -323,3 +323,15 @@ def monitor_p3(user_id):
         abort(404)
     tentativi=TentativoP3.query.filter_by(workspace_id=u.workspace.id).order_by(TentativoP3.id.desc()).all() if u.workspace else []
     return render_template("docente/p3.html",u=u,tentativi=tentativi,migliore=max((t.punti for t in tentativi),default=0))
+
+
+@bp.route("/allievo/<int:user_id>/p5")
+@docente_required
+def monitor_p5(user_id):
+    from ...models import TentativoP5,ComunicazioneUnilavLab
+    u=db.session.get(User,user_id)
+    if not u or u.is_docente:
+        abort(404)
+    tentativi=TentativoP5.query.filter_by(workspace_id=u.workspace.id).order_by(TentativoP5.id.desc()).all() if u.workspace else []
+    comunicazioni=ComunicazioneUnilavLab.query.filter_by(workspace_id=u.workspace.id).order_by(ComunicazioneUnilavLab.id.desc()).all() if u.workspace else []
+    return render_template("docente/p5.html",u=u,tentativi=tentativi,comunicazioni=comunicazioni,migliore=max((t.punti for t in tentativi),default=0))
