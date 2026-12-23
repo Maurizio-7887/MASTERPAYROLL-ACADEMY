@@ -1204,3 +1204,16 @@ class Conguaglio730Lab(db.Model):
 
 WORKSPACE_MODELS.insert(0,Conguaglio730Lab)
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),Pratica730Lab)
+
+
+class TentativoP6(db.Model):
+    __tablename__="tentativi_p6"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_730_lab.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP6)
