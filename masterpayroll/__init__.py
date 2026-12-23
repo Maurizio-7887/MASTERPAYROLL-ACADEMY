@@ -181,7 +181,7 @@ def ensure_workspace(user):
     from sqlalchemy import text
 
     uid = user.id
-    codici = ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3", "AUDIT_2026_V4")
+    codici = ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3", "AUDIT_2026_V4", "AUDIT_P1")
 
     def completo(ws):
         return ws is not None and all(
