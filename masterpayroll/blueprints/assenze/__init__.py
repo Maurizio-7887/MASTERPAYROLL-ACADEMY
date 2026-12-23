@@ -180,12 +180,16 @@ def holidays():
 @handle_user_error
 def genitorialita(leave_id):
     from ...genitorialita import calcola_obbligatorio
+    from flask import abort
+    from decimal import Decimal, InvalidOperation
     from calendar import monthrange
     lv = ws_get(Leave, leave_id)
     if lv.holiday_status.code not in ("MAT_OBB", "PAT_OBB"):
         raise payroll.UserError("Assenza non compatibile con P1.")
     evento = "maternita_obbligatoria" if lv.holiday_status.code == "MAT_OBB" else "paternita_obbligatoria"
     if request.method == "POST":
+        if g.ws_altrui:
+            abort(403)
         payroll.blocca_workspace(g.ws.id)
         db.session.refresh(lv)
         mese = f_date("mese")
@@ -193,9 +197,15 @@ def genitorialita(leave_id):
             raise payroll.UserError("Indica il primo giorno del mese e approva l'assenza a giorni interi.")
         fine = mese.replace(day=monthrange(mese.year,mese.month)[1])
         payroll.verifica_assenza_modificabile(g.ws.id, lv.employee_id, mese, fine)
-        dati = dict(rmg=f_float("rmg"), aliquota=f_float("aliquota"),
-                    giorni_indennizzabili=f_int("giorni_indennizzabili"),
-                    integrazione_pct=f_float("integrazione_pct"),
+        try:
+            numeri = {k: Decimal(request.form.get(k,"").replace(",",".")) for k in ("rmg","aliquota","integrazione_pct","giorni_indennizzabili")}
+            if not all(v.is_finite() for v in numeri.values()) or numeri["giorni_indennizzabili"] != int(numeri["giorni_indennizzabili"]):
+                raise ValueError()
+        except (InvalidOperation, ValueError, OverflowError):
+            raise payroll.UserError("Inserisci importi numerici e giorni interi validi.")
+        dati = dict(rmg=numeri["rmg"], aliquota=numeri["aliquota"],
+                    giorni_indennizzabili=int(numeri["giorni_indennizzabili"]),
+                    integrazione_pct=numeri["integrazione_pct"],
                     anticipato=f_bool("anticipato"), fonte_parametri=f_str("fonte_parametri"))
         try:
             calcola_obbligatorio(evento=evento, inizio=lv.date_from, fine=lv.date_to,
@@ -224,7 +234,10 @@ def verifica_p1():
     import json
     from ...models import Payslip, TentativoP1
     from ...correttore_p1 import valuta_p1
+    from flask import abort
     if request.method == "POST":
+        if g.ws_altrui:
+            abort(403)
         payroll.blocca_workspace(g.ws.id)
         slip = ws_get(Payslip, f_id("cedolino_id"))
         try:
