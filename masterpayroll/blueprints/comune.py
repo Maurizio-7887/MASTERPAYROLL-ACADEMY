@@ -1,5 +1,6 @@
 """Strumenti comuni a tutti i blueprint: ambiente dell'allievo, lettura dei moduli, messaggi."""
 import re
+import math
 from datetime import date
 from functools import wraps
 
@@ -66,7 +67,10 @@ def parse_float(raw, default=0.0):
     elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", raw):
         raw = raw.replace(".", "")
     try:
-        return float(raw)
+        value = float(raw)
+        if not math.isfinite(value):
+            raise UserError('Importo non valido: inserire un numero finito.')
+        return value
     except ValueError:
         return default
 
