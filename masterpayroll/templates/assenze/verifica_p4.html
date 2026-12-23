@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block content %}
 <h1>P4 — Verifica operativa</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p><p><a href="{{url_for('assenze.contabilita_p4')}}">Torna ai versamenti</a></p>
 <h2>Virgilio</h2><p>Conferma un cedolino con trattenute, registra almeno un versamento e calcola manualmente i quattro importi riferiti soltanto al cedolino selezionato. Il residuo del finanziamento è quello alla data della rata, non quello odierno.</p>
-{% if slips %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label>Cedolino<select name="cedolino_id" required>{% for s in slips %}<option value="{{s.id}}">{{s.number}} — {{s.employee.name}} — {{s.date_to}}</option>{% endfor %}</select></label>
+{% if slips %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token}}"><label>Cedolino<select name="cedolino_id" required>{% for s in slips %}<option value="{{s.id}}">{{s.number}} — {{s.employee.name}} — {{s.date_to}}</option>{% endfor %}</select></label>
 {% for k,t in [('trattenute','Totale trattenute'),('residuo','Debito residuo dei finanziamenti dopo la rata'),('debito_creditori','Debito aziendale verso creditori'),('totale_giornale','Totale Dare (uguale al totale Avere)')] %}<label>{{t}}<input name="{{k}}" required inputmode="decimal"></label>{% endfor %}<button>Controlla esercizio</button></form>{% else %}<p>Conferma prima un cedolino P4.</p>{% endif %}
 <h2>Tentativi</h2>{% for t in tentativi %}<details><summary>{{t.created_at}} — Cedolino {{t.cedolino_id}} — {{t.punti}}/100</summary>{% for e in t.esiti|fromjson %}<p>{{e.indicatore}}: risposta {{e.risposta}}; atteso {{e.atteso}}; {{e.punti}}/25. {{e.nota}}</p>{% endfor %}</details>{% endfor %}
 {% endblock %}
