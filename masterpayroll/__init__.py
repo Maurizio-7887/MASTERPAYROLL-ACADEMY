@@ -145,6 +145,9 @@ def create_app(test_config=None):
         _ensure_admin(app)
         from .seed import seed_esercitazioni
         seed_esercitazioni()
+        if db.engine.dialect.name == "postgresql":
+            db.session.remove()
+            db.engine.dispose()     # con gunicorn --preload ogni processo apre le proprie connessioni: mai la stessa in due
 
     return app
 
