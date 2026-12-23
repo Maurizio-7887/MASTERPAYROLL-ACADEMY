@@ -464,3 +464,16 @@ def cassa_integrazione():
     rows=ws_query(AutorizzazioneCigLab).order_by(AutorizzazioneCigLab.mese.desc()).all()
     return render_template("assenze/cassa_integrazione.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),
         rows=rows,risultati={a.id:calcola_pratica(a) for a in rows})
+
+
+@bp.route("/cassa-integrazione/adempimenti")
+@handle_user_error
+def adempimenti_p3():
+    from ...adempimenti_p3 import prospetti
+    mese=request.args.get("mese",date.today().strftime("%Y-%m"))
+    try:
+        d=date.fromisoformat(mese+"-01")
+        report=prospetti(g.ws.id,d.year,d.month)
+    except ValueError as exc:
+        raise payroll.UserError(str(exc)) from exc
+    return render_template("assenze/adempimenti_p3.html",mese=mese,report=report)
