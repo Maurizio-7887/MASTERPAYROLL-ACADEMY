@@ -73,6 +73,9 @@ def prima_nota(slips):
         t["debito_inps"] += -g("PREV") + lc["INPS_DITTA"]
         t["debito_inail"] += lc["INAIL"]
         t["fondo_tfr"] += lc["TFR"]
+        for ln in s.line_ids:
+            if ln.code and ln.code.startswith("P4_"):
+                t["debiti_terzi"] -= sg * ln.total
     dare = ["retribuzioni", "esenti", "oneri", "inail", "tfr", "fondo_util", "inps_ind", "crediti_erario"]
     avere = ["netti", "debito_inps", "debito_erario", "debito_inail", "fondo_tfr", "anticipi"]
     righe = []
@@ -82,6 +85,9 @@ def prima_nota(slips):
     for k in avere:
         if abs(t[k]) >= 0.005:
             righe.append({"chiave": k, "conto": CONTI[k][0], "descrizione": CONTI[k][1], "dare": 0.0, "avere": round(t[k], 2)})
+    if abs(t["debiti_terzi"]) >= 0.005:
+        righe.append({"chiave":"debiti_terzi","conto":"P4","descrizione":"Debiti verso terzi (trattenute)",
+                      "dare":0.0,"avere":round(t["debiti_terzi"],2)})
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
     diff = round(sum(r["dare"] for r in righe) - sum(r["avere"] for r in righe), 2)
     if 0.005 <= abs(diff) <= 0.10:
