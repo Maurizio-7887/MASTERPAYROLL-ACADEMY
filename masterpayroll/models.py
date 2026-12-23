@@ -965,3 +965,16 @@ class PraticaGenitorialita(db.Model):
 
 # Eliminare i fascicoli P1 prima delle assenze durante il reset didattico.
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(PraticaIndennita), PraticaGenitorialita)
+
+
+class TentativoP1(db.Model):
+    __tablename__ = "tentativi_p1"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    cedolino_id = db.Column(db.Integer, db.ForeignKey("payslips.id", ondelete="CASCADE"), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=now)
+    __table_args__ = (db.CheckConstraint("punti >= 0 AND punti <= 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip), TentativoP1)
