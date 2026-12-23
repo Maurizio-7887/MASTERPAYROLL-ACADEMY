@@ -5,7 +5,10 @@ from .riepiloghi import buste_del_mese,prima_nota
 from .giornale_ratei_p8 import accantonamenti
 
 def cent(v):
-    return Decimal(str(v)).quantize(Decimal(".01"),rounding=ROUND_HALF_UP)
+    n=Decimal(str(v))
+    if not n.is_finite():
+        raise ValueError('Importo non finito.')
+    return n.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
 
 def quadratura(righe):
     dare=sum((cent(r["dare"]) for r in righe),Decimal(0))
