@@ -335,3 +335,17 @@ def monitor_p5(user_id):
     tentativi=TentativoP5.query.filter_by(workspace_id=u.workspace.id).order_by(TentativoP5.id.desc()).all() if u.workspace else []
     comunicazioni=ComunicazioneUnilavLab.query.filter_by(workspace_id=u.workspace.id).order_by(ComunicazioneUnilavLab.id.desc()).all() if u.workspace else []
     return render_template("docente/p5.html",u=u,tentativi=tentativi,comunicazioni=comunicazioni,migliore=max((t.punti for t in tentativi),default=0))
+
+
+@bp.route("/allievo/<int:user_id>/p6")
+@docente_required
+def monitor_p6(user_id):
+    from ...models import TentativoP6,Pratica730Lab,Conguaglio730Lab
+    u=db.session.get(User,user_id)
+    if not u or u.is_docente:
+        abort(404)
+    ws=u.workspace.id if u.workspace else None
+    tentativi=TentativoP6.query.filter_by(workspace_id=ws).order_by(TentativoP6.id.desc()).all() if ws else []
+    pratiche=Pratica730Lab.query.filter_by(workspace_id=ws).all() if ws else []
+    conguagli=Conguaglio730Lab.query.filter_by(workspace_id=ws).order_by(Conguaglio730Lab.mese).all() if ws else []
+    return render_template("docente/p6.html",u=u,tentativi=tentativi,pratiche=pratiche,conguagli=conguagli,migliore=max((t.punti for t in tentativi),default=0))
