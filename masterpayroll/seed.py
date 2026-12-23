@@ -19,6 +19,7 @@ from .models import (WORKSPACE_MODELS, ContributionRegister, Contract, Employee,
                      RuleInput, SalaryRule, SalaryRuleCategory, ScaglioneIrpef, Workspace, db, now)
 
 PARAMETRI = [
+    ("AUDIT_P1", "Versione laboratorio genitorialità P1", 1.0, ""),
     ("AUDIT_2026_V4", "Versione imposte sostitutive 2026", 1.0, ""),
     ("AUDIT_2026_V3", "Versione revisione indennità 2026", 1.0, ""),
     ("APP_ADDETTI", "Apprendistato: addetti all'assunzione (azienda didattica)", 8.0, "n."),
