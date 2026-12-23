@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Monitor P6 — {{u.display_name}}</h1><p>Tentativi {{tentativi|length}} — Migliore {{migliore}}/100</p>
+<h2>Pratiche</h2>{% for p in pratiche %}<p>{{p.riferimento}} — {{p.anno}} — debito {{p.debito}} — credito {{p.credito}} — rate {{p.numero_rate}}</p>{% endfor %}
+<h2>Conguagli</h2><table class="table"><tr><th>Pratica</th><th>Mese</th><th>Trattenuta</th><th>Residuo</th><th>Delta netto</th></tr>{% for r in conguagli %}{% set d=r.risultato|fromjson %}<tr><td>{{r.pratica_id}}</td><td>{{r.mese}}</td><td>{{d.trattenuta}}</td><td>{{d.debito_residuo}}</td><td>{{d.variazione_netto}}</td></tr>{% endfor %}</table>
+<h2>Valutazioni</h2>{% for t in tentativi %}<h3>{{t.created_at}} — {{t.punti}}/100</h3><table class="table"><tr><th>Indicatore</th><th>Risposta</th><th>Atteso</th><th>Evidenza</th><th>Punti</th></tr>{% for e in t.esiti|fromjson %}<tr><td>{{e.campo}}</td><td>{{e.risposta}}</td><td>{{e.atteso}}</td><td>{{e.effettivo}}</td><td>{{e.punti}}</td></tr>{% endfor %}</table>{% endfor %}{% endblock %}
