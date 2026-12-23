@@ -15,8 +15,6 @@ def voci(slip):
     out={}
     for p in pratiche:
         r=json.loads(p.risultato)
-        if p.tipo=="quattordicesima":
-            raise ValueError("Quattordicesima P8: integrazione contributiva e fiscale dedicata non ancora disponibile.")
         for k,segno in (("lordo",1),("contributi",-1),("imposta",-1)):
             a=Decimal(r[k])*segno
             if a:
@@ -32,7 +30,7 @@ def applica(slip):
         raise ValueError("P8 richiede una sola voce NET.")
     n=net[0]
     for code,a in att.items():
-        l=PayslipLine(employee_id=slip.employee_id,contract_id=n.contract_id,code=code,name=code,sequence=498,quantity=1,rate=100,amount=float(a),appears_on_payslip=True)
+        l=PayslipLine(employee_id=slip.employee_id,contract_id=n.contract_id,code=code,name="Competenza P8: "+code,sequence=498,quantity=1,rate=100,amount=float(a),appears_on_payslip=True)
         l.compute_total()
         slip.line_ids.append(l)
     n.amount=float(Decimal(str(n.total))+sum(att.values()))
