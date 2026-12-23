@@ -111,7 +111,7 @@ def adempimenti_lab():
         r = righe.setdefault(slip.employee_id, {"matricola": slip.employee.registration_number or "",
                  "nome": slip.employee.name, "imponibile": 0., "dip": 0., "azienda": 0., "anticipi": 0.})
         for campo, codici in (("imponibile", ("IMP_PREV",)), ("dip", ("INPS_DIP", "INPS_AGG")),
-                                ("azienda", ("INPS_DITTA",)), ("anticipi", ("MAL_INPS", "CONG_INPS"))):
+                                ("azienda", ("INPS_DITTA",)), ("anticipi", ("MAL_INPS", "CONG_INPS", "P1_INPS", "P2_INPS", "P3_INPS"))):
             r[campo] += sign * (-1 if campo == "dip" else 1) * sum(ln.total for ln in slip.line_ids if ln.code in codici)
     elenco = sorted(righe.values(), key=lambda r: (r["matricola"], r["nome"]))
     tot = {k: round(sum(r[k] for r in elenco), 2) for k in ("imponibile", "dip", "azienda", "anticipi")}
@@ -144,7 +144,7 @@ def adempimenti_lab():
             z.writestr("01_uniemens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
             z.writestr("02_F24_DATI_LAB.csv", csv_bytes(["sezione","registro","codice","tipo","movimento"],
                      ([r.f24_sezione,r.name,r.f24_codice,r.f24_tipo,v] for r,v in f24_righe)))
-            campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR","IMP_SOST5","SOST5","IMP_SOST15","SOST15")
+            campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR","IMP_SOST5","SOST5","IMP_SOST15","SOST15","P6_RIMB","P6_DEB","P6_ACC","P6_INT")
             z.writestr("03_CU_DATI_LAB.csv", csv_bytes(["matricola","dipendente", *campi_cu],
                      ([e.registration_number,e.name,*(d.get(k,0) for k in campi_cu)] for e,d in cu)))
             z.writestr("04_770_DATI_LAB.csv", csv_bytes(["registro","codice","tipo","movimento_annuale"],
@@ -154,9 +154,9 @@ def adempimenti_lab():
             z.writestr("06_LUL_RIGHE_CEDOLINI_LAB.csv", csv_bytes(["matricola","cedolino","dal","al","segno","codice_voce","descrizione","totale"],
                      ([s.employee.registration_number,s.number,s.date_from,s.date_to,-1 if s.credit_note else 1,ln.code,ln.name,
                        round(ln.total*(-1 if s.credit_note else 1),2)] for s in mensili for ln in s.line_ids)))
-            z.writestr("LEGGIMI.txt", f"SOLO LABORATORIO - NON INVIARE AGLI ENTI. Anno {anno}, mese {mese}. Mesi con cedolini: {mesi_presenti}. "
+            z.writestr("LEGGIMI.txt", f"SIMULAZIONE DIDATTICA - NON INVIARE. Anno {anno}, mese {mese}. Mesi con cedolini: {mesi_presenti}. "
                        f"Saldo F24 teorico: {f24_saldo:.2f}. Non contiene quietanze o pagamenti reali, dichiarazioni ufficiali o controlli ministeriali. "
-                       "CU include i progressivi disponibili; 770 e INAIL includono solo cedolini confermati. LUL: righe di busta, non libro unico ufficiale. "
+                       "CU include i progressivi disponibili e le voci P6 separatamente; P8 richiede raccordo fiscale e previdenziale da verificare. 770 e INAIL includono solo cedolini confermati. LUL: righe di busta, non libro unico ufficiale. "
                        "Per INAIL occorrono basi di calcolo ufficiali, PAT, tasso, agevolazioni, rata e regolazione. "
                        "Controllare i mesi mancanti, i dati di identificazione e gli eventi particolari prima di simulare la consegna.")
         from ..esercizio import attivo
