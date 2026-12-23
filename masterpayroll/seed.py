@@ -821,7 +821,7 @@ def upgrade_workspace(ws: Workspace):
     from .models import ProgressivoAnnuo  # noqa: F401
     tipi_presenti = {t.code for t in LeaveType.query.filter_by(workspace_id=ws_id)}
     for name, code, seq, color, unpaid in TIPI_ASSENZA:
-        if code in ("MAT_OBB", "PAT_OBB") and code not in tipi_presenti:
+        if code in ("MAT_OBB", "PAT_OBB", "L104") and code not in tipi_presenti:
             db.session.add(LeaveType(workspace_id=ws_id, name=name, code=code,
                                      sequence=seq, color=color, unpaid=unpaid))
 
