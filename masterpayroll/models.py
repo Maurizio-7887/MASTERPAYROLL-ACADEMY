@@ -1055,8 +1055,7 @@ class RataTerziLab(db.Model):
     residuo_iniziale=db.Column(db.Numeric(14,2),nullable=False)
     residuo_finale=db.Column(db.Numeric(14,2),nullable=False)
     creditore=db.Column(db.String(160),nullable=False)
-    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","mese"),
-        db.UniqueConstraint("workspace_id","pratica_id","cedolino_id"),
+    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","cedolino_id"),
         db.CheckConstraint("importo >= 0 AND residuo_finale >= 0 AND residuo_iniziale = importo + residuo_finale"))
 
 WORKSPACE_MODELS.insert(0,RataTerziLab)
