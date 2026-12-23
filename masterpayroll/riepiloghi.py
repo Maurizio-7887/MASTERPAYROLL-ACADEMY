@@ -87,6 +87,9 @@ def prima_nota(slips):
                             t["p8_utilizzo_ratei"]+=sg*ln.total
                             continue
                     t[k]+=sg*ln.total*segno
+            if ln.code and ln.code.startswith("P8_DITTA_"):
+                t["oneri"] += sg*ln.total
+                t["debito_inps"] += sg*ln.total
             if ln.code and ln.code.startswith("P4_"):
                 t["debiti_terzi"] -= sg * ln.total
     dare = ["retribuzioni", "esenti", "oneri", "inail", "tfr", "fondo_util", "inps_ind", "crediti_erario"]
