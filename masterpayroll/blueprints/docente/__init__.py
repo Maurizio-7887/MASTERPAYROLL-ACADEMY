@@ -349,3 +349,17 @@ def monitor_p6(user_id):
     pratiche=Pratica730Lab.query.filter_by(workspace_id=ws).all() if ws else []
     conguagli=Conguaglio730Lab.query.filter_by(workspace_id=ws).order_by(Conguaglio730Lab.mese).all() if ws else []
     return render_template("docente/p6.html",u=u,tentativi=tentativi,pratiche=pratiche,conguagli=conguagli,migliore=max((t.punti for t in tentativi),default=0))
+
+
+@bp.route("/allievo/<int:user_id>/p7")
+@docente_required
+def monitor_p7(user_id):
+    from ...models import TentativoP7,AutoliquidazioneInailLab,PagamentoInailLab
+    u=db.session.get(User,user_id)
+    if not u or u.is_docente:
+        abort(404)
+    ws=u.workspace.id if u.workspace else None
+    tentativi=TentativoP7.query.filter_by(workspace_id=ws).order_by(TentativoP7.id.desc()).all() if ws else []
+    pratiche=AutoliquidazioneInailLab.query.filter_by(workspace_id=ws).all() if ws else []
+    pagamenti=PagamentoInailLab.query.filter_by(workspace_id=ws).all() if ws else []
+    return render_template("docente/p7.html",u=u,tentativi=tentativi,pratiche=pratiche,pagamenti=pagamenti,migliore=max((t.punti for t in tentativi),default=0))
