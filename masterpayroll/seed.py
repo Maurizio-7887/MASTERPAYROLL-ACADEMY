@@ -450,6 +450,8 @@ TIPI_ASSENZA = [
     ("Infortunio", "INF", 13, "#fd7e14", False),
     ("Permesso non retribuito", "PNR", 14, "#6c757d", True),
     ("Congedo parentale", "CONG", 15, "#6f42c1", False),
+    ("Maternità obbligatoria", "MAT_OBB", 16, "#6f42c1", False),
+    ("Paternità obbligatoria", "PAT_OBB", 17, "#6f42c1", False),
 ]
 
 # matr, cognome, nome, CF fittizio, nascita, luogo, comune, qualifica, mansione, reparto, email,
@@ -808,6 +810,12 @@ def upgrade_workspace(ws: Workspace):
     NET, IMP_FISC e COSTO si aggiornano solo se sono ancora quelle originali."""
     ws_id = ws.id
     from .models import ProgressivoAnnuo  # noqa: F401
+    tipi_presenti = {t.code for t in LeaveType.query.filter_by(workspace_id=ws_id)}
+    for name, code, seq, color, unpaid in TIPI_ASSENZA:
+        if code in ("MAT_OBB", "PAT_OBB") and code not in tipi_presenti:
+            db.session.add(LeaveType(workspace_id=ws_id, name=name, code=code,
+                                     sequence=seq, color=color, unpaid=unpaid))
+
     have = {p.codice for p in Parametro.query.filter_by(workspace_id=ws_id)}
     for cod, descr, val, unita in PARAMETRI:
         if cod not in have:
