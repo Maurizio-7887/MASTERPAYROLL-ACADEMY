@@ -1,11 +1,12 @@
 from datetime import date
+from calendar import monthrange
 from decimal import Decimal
 import json
 from .models import Payslip,CompetenzaP8Lab
 
 def prospetto(ws,anno,mese):
     righe=[]
-    for s in Payslip.query.filter(Payslip.workspace_id==ws,Payslip.state=="done",Payslip.date_from>=date(anno,mese,1),Payslip.date_from<=date(anno,mese,28).replace(day=28)):
+    for s in Payslip.query.filter(Payslip.workspace_id==ws,Payslip.state=="done",Payslip.date_from>=date(anno,mese,1),Payslip.date_from<=date(anno,mese,monthrange(anno,mese)[1])):
         for p in CompetenzaP8Lab.query.filter_by(workspace_id=ws,employee_id=s.employee_id,mese_pagamento=date(anno,mese,1),stato="confermata"):
             r=json.loads(p.risultato)
             sg=-1 if s.credit_note else 1
