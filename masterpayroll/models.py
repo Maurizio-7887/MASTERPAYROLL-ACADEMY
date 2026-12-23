@@ -962,3 +962,6 @@ class PraticaGenitorialita(db.Model):
         db.CheckConstraint("giorni_indennizzabili >= 1 AND giorni_indennizzabili <= 31"),
         db.CheckConstraint("evento IN ('maternita_obbligatoria', 'paternita_obbligatoria')"),
     )
+
+# Eliminare i fascicoli P1 prima delle assenze durante il reset didattico.
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(PraticaIndennita), PraticaGenitorialita)
