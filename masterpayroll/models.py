@@ -1151,6 +1151,7 @@ class ComunicazioneUnilavLab(db.Model):
     impronta=db.Column(db.String(64),nullable=False)
     stato=db.Column(db.String(20),nullable=False,default="bozza")
     ricevuta=db.Column(db.Text)
+    motivo_annullamento=db.Column(db.String(500))
     precedente_id=db.Column(db.Integer,db.ForeignKey("comunicazioni_unilav_lab.id",ondelete="SET NULL"))
     created_at=db.Column(db.DateTime,default=now)
     __table_args__=(db.CheckConstraint("stato IN ('bozza','accettata','annullata','rettificata')"),
