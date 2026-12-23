@@ -1138,3 +1138,22 @@ class TentativoP3(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip),TentativoP3)
+
+
+class ComunicazioneUnilavLab(db.Model):
+    __tablename__="comunicazioni_unilav_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    contract_id=db.Column(db.Integer,db.ForeignKey("contracts.id",ondelete="RESTRICT"),nullable=False)
+    evento=db.Column(db.String(20),nullable=False)
+    decorrenza=db.Column(db.Date,nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    impronta=db.Column(db.String(64),nullable=False)
+    stato=db.Column(db.String(20),nullable=False,default="bozza")
+    ricevuta=db.Column(db.Text)
+    precedente_id=db.Column(db.Integer,db.ForeignKey("comunicazioni_unilav_lab.id",ondelete="SET NULL"))
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("stato IN ('bozza','accettata','annullata','rettificata')"),
+        db.UniqueConstraint("workspace_id","contract_id","impronta"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),ComunicazioneUnilavLab)
