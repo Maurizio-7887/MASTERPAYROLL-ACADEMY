@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Laboratorio adempimenti · MasterPayroll{% endblock %}
 {% block content %}
-{% if p8_mese is defined %}<div class="card mb-3"><div class="card-body"><h2 class="h5">Raccordo P8 — fiscale e previdenziale</h2><p>{{p8_mese.avviso}}</p><table class="table table-sm"><tr><th>Voce</th><th>Mese</th><th>Anno</th></tr>{% for k,v in p8_mese.totali.items() %}<tr><td>{{k|replace('_',' ')}}</td><td>{{v|euro}}</td><td>{{p8_anno.totali[k]|euro}}</td></tr>{% endfor %}</table>{% for a in p8_anno.anomalie %}<p class="text-danger">{{a}}</p>{% endfor %}</div></div>{% endif %}
+<section class="card card-body mb-3"><h2 class="h5">Totali integrati UniEmens e F24</h2><table class="table table-sm"><tr><th>Voce</th><th>Totale integrato</th></tr>{% for k,v in tot_integrato.items() %}<tr><td>{{k}}</td><td>{{ '%.2f'|format(v) }} €</td></tr>{% endfor %}</table><p>Saldo F24 integrato: {{ '%.2f'|format(f24_integrato) }} €</p></section>
+{% if p8_mese is defined %}<div class="card mb-3"><div class="card-body"><h2 class="h5">Raccordo P8 — fiscale e previdenziale</h2><p>{{p8_mese.avviso}}</p><table class="table table-sm"><tr><th>Voce</th><th>Mese</th><th>Anno</th></tr>{% for k,v in p8_mese.totali.items() %}<tr><td>{{k|replace('_',' ')}}</td><td>{{ '%.2f'|format(v) }}</td><td>{{ '%.2f'|format(p8_anno.totali[k]) }}</td></tr>{% endfor %}</table>{% for a in p8_anno.anomalie %}<p class="text-danger">{{a}}</p>{% endfor %}</div></div>{% endif %}
 <div class="mb-3">
   <h1 class="h4">Laboratorio adempimenti: dall’elaborazione alla verifica</h1>
   <div class="alert alert-warning">Simulazione formativa: riepiloghi di controllo dei cedolini salvati, non dichiarazioni ufficiali, non tracciati telematici. Nessun dato viene inviato a INPS o Agenzia delle Entrate.</div>
