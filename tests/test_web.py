@@ -94,6 +94,8 @@ def test_regola_nuova_con_figlia(docente, ws):
                                          "amount_select": "code", "amount_python_compute": "__import__('os')"})
     assert r.status_code == 200 and "non ammesso" in r.get_data(as_text=True)
     run = PayslipRun.query.filter_by(workspace_id=ws.id).first()
+    # Una busta di un lotto chiuso non può essere ricalcolata: riapertura esplicita.
+    docente.post(f"/runs/{run.id}", data={"action": "draft_payslip_run"})
     for s in run.slip_ids:
         s.state = "verify"
     db.session.commit()
@@ -144,6 +146,15 @@ def test_dipendente_familiare_contratto(docente, ws):
     assert con.state == "draft" and con.wage == 2110
     docente.post(f"/contracts/{con.id}", data={"action": "open"})
     db.session.expire_all()
+    assert db.session.get(Contract, con.id).state == "draft"  # senza orario non si attiva
+    from masterpayroll.models import ResourceCalendar
+    cal = ResourceCalendar.query.filter_by(workspace_id=ws.id).first()
+    emp = db.session.get(Employee, emp.id)
+    emp.resource_calendar = cal
+    db.session.commit()
+    docente.post(f"/contracts/{con.id}", data={"action": "open"})  # vale l'orario della scheda dipendente
+    db.session.expire_all()
+    assert db.session.get(Contract, con.id).resource_calendar_id == cal.id
     assert db.session.get(Contract, con.id).state == "open"
     r = docente.post("/payslips/new", data={"employee_id": emp.id, "date_from": "2026-10-01", "date_to": "2026-10-31"})
     sid = _id(r)

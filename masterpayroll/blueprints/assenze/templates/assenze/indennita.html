@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Pratica indennità - {{lv.employee.name}}{% endblock %}
+{% block content %}
+<div class="o-sheet alone" style="max-width:950px">
+  <div class="d-flex align-items-center gap-3 mb-3"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt="" width="48" height="48"><div><h1 class="h4 mb-0">{{ lv.holiday_status.name }} · pratica mensile</h1>{{lv.employee.name}} · {{lv.date_from|data}} – {{lv.date_to|data}}</div></div>
+  <div class="alert alert-info"><b>Virgilio:</b> questa pratica trasforma una assenza approvata in voci del cedolino. Usa soltanto dati fittizi del fascicolo. Non è una domanda INPS/INAIL e non verifica il diritto alla prestazione. Per i casi a ore occorre un laboratorio specifico.</div>
+  {% if lv.holiday_status.code == 'INF' %}
+    <p>Registra la retribuzione media giornaliera riconosciuta nel fascicolo. L'azienda copre il giorno dell'evento al 100%, i tre giorni successivi almeno al 60%; poi l'INAIL paga direttamente il 60% fino al 90° giorno successivo e il 75% dal 91°. L'eventuale integrazione aziendale è configurabile. L'importo INAIL diretto è solo informativo nel cedolino, non entra nel netto.</p>
+  {% else %}
+    <p>Registra la retribuzione media del periodo precedente, i giorni indennizzabili risultanti dalla pratica e l'aliquota del caso (80%, 30% o 0%). Il diritto dipende da età, fruizioni precedenti e condizioni familiari: il docente stabilisce il caso. L'INPS è anticipato in busta; l'integrazione aziendale è configurabile.</p>
+  {% endif %}
+  <details class="alert alert-light"><summary><b>Virgilio: come ricostruire la base media</b></summary>
+  {% if precedente %}<p>Ultimo cedolino confermato disponibile: <a href="{{url_for('buste_paga.payslip',slip_id=precedente.id)}}">{{precedente.date_from|data}} – {{precedente.date_to|data}}</a>; lordo {{precedente.get_salary_line_total('GROSS')|euro}}. Confrontalo con il periodo richiesto; non sostituisce la retribuzione utile del fascicolo.</p>{% endif %}<ol><li>Individua il mese precedente l'evento e apri il cedolino ordinario.</li><li>Leggi retribuzione utile e divisore applicabile nel fascicolo, distinguendo ratei e voci escluse.</li><li>Dividi la retribuzione utile per i giorni riconosciuti: esempio fittizio 2.600 € / 26 = 100 €.</li><li>Confronta l'esempio con il fascicolo del docente. Non usare il valore indicativo come RMG ufficiale.</li></ol></details>
+  <h2 class="h6">Pratiche già registrate</h2>
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Mese</th><th>RMG €</th><th>INPS %</th><th>Giorni INPS</th><th>Carenza %</th><th>Copertura %</th></tr></thead><tbody>
+  {% for p in pratiche %}<tr><td>{{p.mese.strftime('%m/%Y')}}</td><td>{{p.rmg|euro}}</td><td>{{p.aliquota}}</td><td>{{p.giorni_indennizzabili}}</td><td>{{p.carenza_pct}}</td><td>{{p.integrazione_pct}}</td></tr>{% else %}<tr><td colspan="6">Nessuna pratica. Compila i dati qui sotto per poter elaborare il cedolino.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <form method="post">{{csrf()}}
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label">Competenza (giorno qualsiasi del mese)</label><input required name="mese" type="date" class="form-control" value="{{lv.date_from.replace(day=1).isoformat()}}"></div>
+      <div class="col-md-4"><label class="form-label">RMG riconosciuta (€)</label><input required name="rmg" type="number" step=".01" min=".01" max="10000" class="form-control"></div>
+      {% if lv.holiday_status.code == 'INF' %}
+      <div class="col-md-4"><label class="form-label">Carenza a carico ditta (%)</label><input name="carenza_pct" required type="number" min="60" max="100" step=".01" value="60" class="form-control"></div>
+      <input type="hidden" name="aliquota" value="0"><input type="hidden" name="giorni_indennizzabili" value="0">
+      {% else %}
+      <div class="col-md-4"><label class="form-label">Aliquota INPS del caso</label><select name="aliquota" class="form-select" required><option value="">Seleziona</option><option value="80">80%</option><option value="30">30%</option><option value="0">0% non indennizzato</option></select></div>
+      <div class="col-md-4"><label class="form-label">Giorni INPS indennizzabili</label><input name="giorni_indennizzabili" required type="number" min="0" max="31" class="form-control"></div>
+      <input type="hidden" name="carenza_pct" value="60">
+      {% endif %}
+      <div class="col-md-6"><label class="form-label">Copertura complessiva prevista dal caso (€ figurativi come % paga giornaliera attuale)</label><input name="integrazione_pct" required type="number" min="0" max="100" step=".01" value="0" class="form-control"><small>0 = nessuna integrazione oltre la carenza, se applicabile.</small></div>
+    </div>
+    <label class="form-check mt-3"><input class="form-check-input" type="checkbox" required name="conferma_pratica"> Ho verificato la base, i giorni e le condizioni del fascicolo fittizio.</label>
+    <div class="mt-3"><button class="btn btn-primary">Salva pratica</button> <a class="btn btn-outline-secondary" href="{{url_for('assenze.leaves')}}">Torna alle assenze</a></div>
+  </form>
+  <hr><p><b>Passi successivi:</b> approva l'assenza, apri il cedolino ordinario, riestrai i dati, calcola, confronta lordo e imponibili, verifica l'indennità e il TFR, conferma. Ripeti per ogni mese interessato. I cedolini già confermati non vengono ricalcolati.</p>
+  <p class="small text-muted">Riferimenti di studio: <a href="https://www.inail.it/portale/assicurazione/it/lassicurazione-inail/quali-sono-le-prestazioni-di-inail/prestazioni-economiche/indennita-giornaliera-per-inabilita-temporanea-assoluta.html" target="_blank" rel="noopener">INAIL</a> · <a href="https://www.inps.it/content/dam/inps-site/pdf/allegati/2026/Schema_ripartizione_periodi_congedo%20indennizzabili.pdf" target="_blank" rel="noopener">INPS, periodi indennizzabili 2026</a>.</p>
+</div>
+{% endblock %}

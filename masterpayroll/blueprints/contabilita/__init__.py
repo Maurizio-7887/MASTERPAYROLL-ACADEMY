@@ -15,6 +15,11 @@ bp = area("contabilita")
 
 @bp.route("/contabilita", methods=["GET", "POST"])
 def prima_nota_paghe():
+    if request.method == "POST":
+        if g.ws_altrui:
+            abort(403)
+        from ...payroll import blocca_workspace
+        blocca_workspace(g.ws.id)
     per = periodi(g.ws.id)
     anno = request.values.get("anno", type=int) or (per[0][0] if per else date.today().year)
     mese = request.values.get("mese", type=int) or (per[0][1] if per else date.today().month)
@@ -28,6 +33,8 @@ def prima_nota_paghe():
             flash("Nessuna busta completata nel mese: niente da registrare.", "warning")
         elif reg:
             flash("Le paghe di questo mese sono già registrate in contabilità.", "warning")
+        elif abs(round(sum(r["dare"]-r["avere"] for r in righe),2)) > 0.005:
+            flash("Scrittura non quadrata: registrazione bloccata.","danger")
         else:
             db.session.add(Contabilizzazione(workspace_id=g.ws.id, anno=anno, mese=mese,
                                              data=month_bounds(date(anno, mese, 1))[1], righe=json.dumps(righe)))

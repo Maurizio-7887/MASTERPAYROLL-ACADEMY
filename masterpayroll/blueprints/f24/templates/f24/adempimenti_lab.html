@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Laboratorio adempimenti · MasterPayroll{% endblock %}
+{% block content %}
+<section class="card card-body mb-3"><h2 class="h5">Totali integrati UniEmens e F24</h2><table class="table table-sm"><tr><th>Voce</th><th>Totale integrato</th></tr>{% for k,v in tot_integrato.items() %}<tr><td>{{k}}</td><td>{{ '%.2f'|format(v) }} €</td></tr>{% endfor %}</table><p>Saldo F24 integrato: {{ '%.2f'|format(f24_integrato) }} €</p></section>
+{% if p8_mese is defined %}<div class="card mb-3"><div class="card-body"><h2 class="h5">Raccordo P8 — fiscale e previdenziale</h2><p>{{p8_mese.avviso}}</p><table class="table table-sm"><tr><th>Voce</th><th>Mese</th><th>Anno</th></tr>{% for k,v in p8_mese.totali.items() %}<tr><td>{{k|replace('_',' ')}}</td><td>{{ '%.2f'|format(v) }}</td><td>{{ '%.2f'|format(p8_anno.totali[k]) }}</td></tr>{% endfor %}</table>{% for a in p8_anno.anomalie %}<p class="text-danger">{{a}}</p>{% endfor %}</div></div>{% endif %}
+<div class="mb-3">
+  <h1 class="h4">Laboratorio adempimenti: dall’elaborazione alla verifica</h1>
+  <div class="alert alert-warning">Simulazione formativa: riepiloghi di controllo dei cedolini salvati, non dichiarazioni ufficiali, non tracciati telematici. Nessun dato viene inviato a INPS o Agenzia delle Entrate.</div>
+</div>
+<form method="get" class="card card-body d-flex flex-row flex-wrap gap-3 align-items-end mb-3">
+  <div><label for="anno" class="form-label">Anno</label><input id="anno" class="form-control" type="number" name="anno" min="1900" max="9998" value="{{ anno }}" required></div>
+  <div><label for="mese" class="form-label">Mese previdenziale</label><select class="form-select" id="mese" name="mese">{% for m in range(1,13) %}<option value="{{m}}" {% if m==mese %}selected{% endif %}>{{MESI[m]}}</option>{% endfor %}</select></div>
+  <button class="btn btn-primary">Calcola riepiloghi</button>
+</form>
+<section class="card mb-3"><div class="card-header"><strong>1 · Preparazione dati previdenziali mensili (laboratorio UniEmens)</strong></div><div class="card-body">
+  <p>Parti dalle buste in stato Completata. Controlla imponibile, contributi dei dipendenti, contributi aziendali e indennità INPS anticipate (malattia e congedo parentale). Eventuali note di credito rettificano gli importi.</p>
+  {% if mensili %}
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Matricola</th><th>Dipendente</th><th class="num">Imponibile €</th><th class="num">INPS dip. €</th><th class="num">INPS azienda €</th><th class="num">Anticipi €</th></tr></thead><tbody>
+  {% for r in elenco %}<tr><td>{{r.matricola}}</td><td>{{r.nome}}</td><td class="num">{{r.imponibile|euro}}</td><td class="num">{{r.dip|euro}}</td><td class="num">{{r.azienda|euro}}</td><td class="num">{{r.anticipi|euro}}</td></tr>{% endfor %}
+  </tbody><tfoot><tr class="fw-bold"><td colspan="2">Totale</td><td class="num">{{tot.imponibile|euro}}</td><td class="num">{{tot.dip|euro}}</td><td class="num">{{tot.azienda|euro}}</td><td class="num">{{tot.anticipi|euro}}</td></tr></tfoot></table></div>
+  <p><strong>Saldo previdenziale teorico: € {{tot.saldo|euro}}</strong> = contributi dipendente + azienda − indennità. Controlla il saldo nel <a href="{{url_for('f24.f24', anno=anno, mese=mese)}}">F24 didattico del mese</a>.</p>
+  {% else %}<p class="text-muted">Nessun cedolino completato nel mese selezionato. Calcola e conferma le buste prima del riepilogo.</p>{% endif %}
+</div></section>
+<section class="card mb-3"><div class="card-header"><strong>2 · Controllo annuale delle ritenute (laboratorio 770)</strong></div><div class="card-body">
+  {% if annuali %}
+  <p>Movimenti dei registri Erario, desunti esclusivamente dalle buste completate nel {{anno}}. Mesi presenti: {{mesi_presenti|length}} su 12 ({{ mesi_presenti|join(', ') }}).</p>
+  {% if mesi_presenti|length < 12 %}<p class="alert alert-info py-2">Copertura parziale: i dati storici importati come progressivi e i versamenti effettivi non sono ricostruiti da questo prospetto. Non è un riepilogo fiscale annuale completo.</p>{% endif %}
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Registro</th><th>Codice didattico</th><th>Tipo</th><th class="num">Movimenti netti €</th></tr></thead><tbody>
+  {% for r,v in ritenute %}<tr><td>{{r.name}}</td><td>{{r.f24_codice}}</td><td>{{r.f24_tipo}}</td><td class="num">{{v|euro}}</td></tr>{% else %}<tr><td colspan="4">Nessun movimento Erario nel periodo.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p>Una rettifica può ridurre un debito o credito del registro. Il prospetto non contiene i versamenti effettivi, che andrebbero verificati separatamente. Confronta la <a href="{{url_for('cu.certificazione', anno=anno)}}">CU didattica</a> e la <a href="{{url_for('contabilita.prima_nota_paghe', anno=anno, mese=mese)}}">prima nota del mese</a>.</p>
+  {% else %}<p class="text-muted">Nessun cedolino completato in questo anno.</p>{% endif %}
+</div></section>
+<section class="card mb-3"><div class="card-header"><strong>3 · F24: verifica della quadratura mensile</strong></div><div class="card-body">
+  <p>Apri il <a href="{{url_for('f24.f24',anno=anno,mese=mese)}}">prospetto F24 del mese</a>, sottrai i crediti dai debiti e riporta il saldo della quietanza fittizia. Nessun pagamento reale.</p>
+  <form method="get" class="d-flex flex-wrap gap-2"><input type="hidden" name="anno" value="{{anno}}"><input type="hidden" name="mese" value="{{mese}}"><label class="form-label">Saldo € <input name="saldo_prova" class="form-control" inputmode="decimal" required></label><button class="btn btn-primary align-self-end">Verifica</button></form>
+  {% if esito %}<p role="status" class="mt-2">{{esito}}</p>{% endif %}
+</div></section>
+<section class="card mb-3"><div class="card-header"><strong>4 · CU, LUL e INAIL</strong></div><div class="card-body">
+  <p>CU: {{cu|length}} dipendenti nell'anno. Confronta la <a href="{{url_for('cu.certificazione',anno=anno)}}">certificazione didattica</a> con progressivi e ritenute. Per l'INAIL sui soli cedolini elaborati, imponibile non apprendisti € {{inail_base|euro}}, ratei premio € {{inail|euro}}. Il rateo non è l'autoliquidazione: verifica PAT, basi, rata e regolazione.</p>
+  <p>Consulta Libro unico dal menu e riconcilia presenze e righe del cedolino. Il dossier comprende dati di lavoro, non un LUL vidimato né dichiarazioni fiscali.</p>
+  <a class="btn btn-primary" href="{{url_for('f24.adempimenti_lab',anno=anno,mese=mese,formato='zip')}}">Scarica dossier di esercitazione (6 prospetti CSV)</a>
+  <p class="small mt-3">Fonti: <a href="https://www.inps.it/it/it/inps-comunica/diritti-e-obblighi-in-materia-di-sicurezza-sociale-nell-unione-e/per-le-imprese/Denuncia-UNIEMENS-ed-Estratto-Conto-contributivo-del-lavoratore.html" target="_blank" rel="noopener">UniEmens INPS</a> · <a href="https://www.agenziaentrate.gov.it/portale/certificazione-unica-2026/che-cos-enti" target="_blank" rel="noopener">CU (modello 2026 per redditi 2025)</a> · <a href="https://www.inail.it/portale/assicurazione/it/Datore-di-Lavoro/Impresa-con-dipendenti-industria-artigianato-terziario-altre-attivita/pagamento-premio-assicurativo-e-regolarita-impresa-con-dipendenti/autoliquidazione-impresa-con-dipendenti/servizi-telematici-autoliquidazione-impresa-con-dipendenti.html" target="_blank" rel="noopener">INAIL</a>.</p>
+</div></section>
+{% endblock %}

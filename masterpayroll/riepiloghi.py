@@ -67,12 +67,31 @@ def prima_nota(slips):
         lc = defaultdict(float)
         for ln in s.line_ids:
             lc[ln.code] += sg * ln.total
+        t["crediti_730"] += lc["P6_RIMB"]
+        t["debiti_730"] -= lc["P6_DEB"] + lc["P6_ACC"] + lc["P6_INT"]
         t["oneri"] += lc["INPS_DITTA"]
         t["inail"] += lc["INAIL"]
         t["tfr"] += lc["TFR"]
         t["debito_inps"] += -g("PREV") + lc["INPS_DITTA"]
         t["debito_inail"] += lc["INAIL"]
         t["fondo_tfr"] += lc["TFR"]
+        for ln in s.line_ids:
+            for pref,k,segno in (("P8_LORDO_","p8_lordo",1),("P8_CONTRIBUTI_","p8_contributi",-1),("P8_IMPOSTA_","p8_imposta",-1)):
+                if ln.code and ln.code.startswith(pref):
+                    if k=="p8_lordo":
+                        from .models import LiquidazioneP8Lab,CompetenzaP8Lab
+                        ident=int(ln.code.rsplit("_",1)[1])
+                        legame=LiquidazioneP8Lab.query.filter_by(workspace_id=s.workspace_id,competenza_id=ident).first()
+                        pratica=CompetenzaP8Lab.query.filter_by(workspace_id=s.workspace_id,id=ident).first()
+                        if legame and pratica and pratica.tipo=="quattordicesima" and s.id in (legame.cedolino_id,legame.storno_id):
+                            t["p8_utilizzo_ratei"]+=sg*ln.total
+                            continue
+                    t[k]+=sg*ln.total*segno
+            if ln.code and ln.code.startswith("P8_DITTA_"):
+                t["oneri"] += sg*ln.total
+                t["debito_inps"] += sg*ln.total
+            if ln.code and ln.code.startswith("P4_"):
+                t["debiti_terzi"] -= sg * ln.total
     dare = ["retribuzioni", "esenti", "oneri", "inail", "tfr", "fondo_util", "inps_ind", "crediti_erario"]
     avere = ["netti", "debito_inps", "debito_erario", "debito_inail", "fondo_tfr", "anticipi"]
     righe = []
@@ -82,6 +101,21 @@ def prima_nota(slips):
     for k in avere:
         if abs(t[k]) >= 0.005:
             righe.append({"chiave": k, "conto": CONTI[k][0], "descrizione": CONTI[k][1], "dare": 0.0, "avere": round(t[k], 2)})
+    if abs(t["debiti_terzi"]) >= 0.005:
+        righe.append({"chiave":"debiti_terzi","conto":"P4","descrizione":"Debiti verso terzi (trattenute)",
+                      "dare":0.0,"avere":round(t["debiti_terzi"],2)})
+    for k,conto,descrizione,lato in [("crediti_730","P6C","Crediti erario assistenza fiscale","dare"),("debiti_730","P6D","Debiti erario assistenza fiscale","avere")]:
+        if abs(t[k]) >= 0.005:
+            righe.append(dict(chiave=k,conto=conto,descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
+    for k,descrizione,lato in [("p8_utilizzo_ratei","Debiti per quattordicesima maturata","dare"),("p8_lordo","Competenze aggiuntive P8","dare"),("p8_contributi","Debiti previdenziali P8","avere"),("p8_imposta","Debiti fiscali P8","avere")]:
+        if abs(t[k])>=0.005:
+            val=round(t[k],2)
+            righe.append(dict(chiave=k,conto=k.upper(),descrizione=descrizione,dare=abs(val) if (lato=="dare")== (val>0) else 0.0,avere=abs(val) if (lato=="avere")== (val>0) else 0.0))
+    # Gli storni invertono il lato contabile, senza importi negativi.
+    for r in righe:
+        d,a=r["dare"],r["avere"]
+        r["dare"]=round(max(d,0)+max(-a,0),2)
+        r["avere"]=round(max(a,0)+max(-d,0),2)
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
     diff = round(sum(r["dare"] for r in righe) - sum(r["avere"] for r in righe), 2)
     if 0.005 <= abs(diff) <= 0.10:
@@ -138,12 +172,15 @@ def dati_cu(employee, anno, ws_id):
         tot["ADD"] += p.addizionali
         tot["CUNEO"] += p.cuneo_indennita
         tot["mesi_prec"] += p.mesi
-    for s in Payslip.query.filter(Payslip.workspace_id == ws_id, Payslip.employee_id == employee.id,
-                                  Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2):
+    slips=Payslip.query.filter(Payslip.workspace_id == ws_id, Payslip.employee_id == employee.id,
+                                  Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2).all()
+    for s in slips:
         sg = -1 if s.credit_note else 1
         for ln in s.line_ids:
             v = sg * ln.total
-            if ln.code == "IMP_FISC":
+            if ln.code in ("P6_RIMB","P6_DEB","P6_ACC","P6_INT"):
+                tot[ln.code] += v if ln.code=="P6_RIMB" else -v
+            elif ln.code == "IMP_FISC":
                 tot["IMP_FISC"] += v
             elif ln.code in ("IRPEF", "IRPEF13", "IRPEF_CESS", "CONG_IRPEF"):
                 tot["IRPEF"] -= v
@@ -157,7 +194,7 @@ def dati_cu(employee, anno, ws_id):
                 tot["ADD_COM"] -= v
             elif ln.code in ("IND_CUNEO", "CONG_CUNEO"):
                 tot["CUNEO"] += v
-            elif ln.code == "TRATT_INT":
+            elif ln.code in ("TRATT_INT", "CONG_TRATT_INT"):
                 tot["TRATT_INT"] += v
             elif ln.code == "TFR_LIQ":
                 tot["TFR"] += v
@@ -165,8 +202,17 @@ def dati_cu(employee, anno, ws_id):
                 tot["RIT_TFR"] -= v
             elif ln.code == "SOST_TFR":
                 tot["SOST_TFR"] -= v
+            elif ln.code in ("SOST5", "SOST15"):
+                tot[ln.code] -= v
+            elif ln.code in ("IMP_SOST5", "IMP_SOST15"):
+                tot[ln.code] += v
             elif ln.code == "MAL_INPS":
                 tot["MAL_INPS"] += v
+    from .raccordo_p8 import raccordo
+    p8=raccordo(slips)
+    for k,v in p8["totali"].items():
+        tot["P8_"+k.upper()]=float(v)
+    tot["P8_ANOMALIE"]=len(p8["anomalie"])
     return {k: round(v, 2) for k, v in tot.items()}
 
 

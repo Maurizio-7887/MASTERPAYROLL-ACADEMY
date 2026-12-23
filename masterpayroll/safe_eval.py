@@ -20,6 +20,8 @@ import ast
 import builtins
 import functools
 import sys
+import time
+import math
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -40,19 +42,31 @@ _ALLOWED_NODES = (
     ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.In, ast.NotIn, ast.Is, ast.IsNot,
 )
 _DENIED_ATTRS = {
-    "format", "format_map", "ljust", "rjust", "center", "zfill", "expandtabs", "mro",
+    "format", "format_map", "join", "replace", "ljust", "rjust", "center", "zfill", "expandtabs", "mro",
     "gi_frame", "gi_code", "f_globals", "f_locals", "f_builtins", "func_globals",
 }
 MAX_CODE_LEN = 10000
-MAX_LINES = 200_000
-MAX_RANGE = 100_000
-MAX_SEQ = 1_000_000
+MAX_LINES = 50_000
+MAX_RANGE = 10_000
+MAX_SEQ = 100_000
+MAX_BITS = 4096
+MAX_SECONDS = 0.35
 
 
 def _round_half_up(x, n=2):
     """Arrotondamento commerciale (0,005 → 0,01) senza errori di virgola mobile."""
     n = int(n)
+    if abs(n) > 20:
+        raise SafeEvalError("Precisione eccessiva")
     return float(Decimal(repr(float(x))).quantize(Decimal(1).scaleb(-n), rounding=ROUND_HALF_UP))
+
+
+def _safe_number(v):
+    if isinstance(v, int) and v.bit_length() > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    if isinstance(v, float) and not math.isfinite(v):
+        raise SafeEvalError("Numero non finito")
+    return v
 
 
 def _safe_mul(a, b):
@@ -60,7 +74,15 @@ def _safe_mul(a, b):
         if isinstance(seq, (str, bytes, list, tuple)) and isinstance(k, int):
             if len(seq) * max(k, 0) > MAX_SEQ:
                 raise SafeEvalError("Sequenza troppo grande")
-    return a * b
+    if isinstance(a, int) and isinstance(b, int) and a.bit_length() + b.bit_length() > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    return _safe_number(a * b)
+
+
+def _safe_mod(a, b):
+    if isinstance(a, (str, bytes)):
+        raise SafeEvalError("Formattazione con % non ammessa: usa numeri o f-string senza specificatori")
+    return _safe_number(a % b)
 
 
 def _safe_pow(a, b):
@@ -68,7 +90,9 @@ def _safe_pow(a, b):
         raise SafeEvalError("Esponente troppo grande")
     if isinstance(a, int) and isinstance(b, int) and abs(a) > 10 ** 6 and b > 10:
         raise SafeEvalError("Numero troppo grande")
-    return a ** b
+    if isinstance(a, int) and isinstance(b, int) and b > 0 and a.bit_length() * b > MAX_BITS:
+        raise SafeEvalError("Numero troppo grande")
+    return _safe_number(a ** b)
 
 
 def _safe_range(*args):
@@ -96,6 +120,8 @@ class _Transformer(ast.NodeTransformer):
             fn = "__mp_mul"
         elif isinstance(node.op, ast.Pow):
             fn = "__mp_pow"
+        elif isinstance(node.op, ast.Mod):
+            fn = "__mp_mod"
         else:
             return node
         return ast.copy_location(ast.Call(func=ast.Name(id=fn, ctx=ast.Load()),
@@ -103,8 +129,8 @@ class _Transformer(ast.NodeTransformer):
 
     def visit_AugAssign(self, node):
         self.generic_visit(node)
-        if isinstance(node.op, (ast.Mult, ast.Pow)) and isinstance(node.target, ast.Name):
-            fn = "__mp_mul" if isinstance(node.op, ast.Mult) else "__mp_pow"
+        if isinstance(node.op, (ast.Mult, ast.Pow, ast.Mod)) and isinstance(node.target, ast.Name):
+            fn = {ast.Mult: "__mp_mul", ast.Pow: "__mp_pow", ast.Mod: "__mp_mod"}[type(node.op)]
             value = ast.Call(func=ast.Name(id=fn, ctx=ast.Load()),
                              args=[ast.Name(id=node.target.id, ctx=ast.Load()), node.value], keywords=[])
             return ast.copy_location(ast.Assign(targets=[ast.Name(id=node.target.id, ctx=ast.Store())],
@@ -130,6 +156,17 @@ def check_code(source, mode="eval"):
             raise SafeEvalError(f"Nome non ammesso: {node.id}")
         if isinstance(node, ast.Attribute) and (node.attr.startswith("_") or node.attr in _DENIED_ATTRS):
             raise SafeEvalError(f"Attributo non ammesso: {node.attr}")
+        if isinstance(node, ast.FormattedValue) and node.format_spec is not None:
+            import re
+            spec = node.format_spec
+            if not (isinstance(spec, ast.JoinedStr) and len(spec.values) == 1
+                    and isinstance(spec.values[0], ast.Constant)
+                    and re.fullmatch(r"[.]([0-9]|1[0-9]|20)[fFeEgG]", str(spec.values[0].value))):
+                raise SafeEvalError("Specificatore f-string non ammesso: usa per esempio .2f")
+        if isinstance(node, ast.AugAssign) and isinstance(node.op, (ast.Mult, ast.Pow, ast.Mod)) and not isinstance(node.target, ast.Name):
+            raise SafeEvalError("Operazione composta ammessa soltanto su variabili semplici")
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            _safe_number(node.value)
         if isinstance(node, ast.Constant) and isinstance(node.value, bytes):
             raise SafeEvalError("Costanti bytes non ammesse")
     tree = ast.fix_missing_locations(_Transformer().visit(tree))
@@ -138,13 +175,14 @@ def check_code(source, mode="eval"):
 
 def _line_limited(fn):
     counter = {"n": 0}
+    deadline = time.monotonic() + MAX_SECONDS
 
     def tracer(frame, event, arg):
         if frame.f_code.co_filename != "<regola>":
             return None
         if event == "line":
             counter["n"] += 1
-            if counter["n"] > MAX_LINES:
+            if counter["n"] > MAX_LINES or time.monotonic() > deadline:
                 raise SafeEvalError("Esecuzione troppo lunga (ciclo infinito?)")
         return tracer
 
@@ -162,7 +200,7 @@ def safe_eval(expr, localdict=None, mode="eval"):
     # Come Odoo, il localdict è usato come dizionario globale: così le comprensioni
     # vedono le variabili e le assegnazioni (result, result_qty...) restano nel localdict.
     glb = localdict if localdict is not None else {}
-    injected = {"__builtins__": SAFE_BUILTINS, "__mp_mul": _safe_mul, "__mp_pow": _safe_pow}
+    injected = {"__builtins__": SAFE_BUILTINS, "__mp_mul": _safe_mul, "__mp_pow": _safe_pow, "__mp_mod": _safe_mod}
     glb.update(injected)
     try:
         if mode == "eval":

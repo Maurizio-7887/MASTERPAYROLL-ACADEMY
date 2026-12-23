@@ -93,8 +93,11 @@ class Workspace(db.Model):
     owner = db.relationship("User", back_populates="workspace")
 
     def next_slip_number(self):
-        n = self.slip_sequence_next or 1
-        self.slip_sequence_next = n + 1
+        from sqlalchemy import update, func
+        n = db.session.execute(update(Workspace).where(Workspace.id == self.id)
+            .values(slip_sequence_next=func.coalesce(Workspace.slip_sequence_next, 1) + 1)
+            .returning(Workspace.slip_sequence_next)).scalar_one() - 1
+        db.session.expire(self, ["slip_sequence_next"])
         return f"SLIP/{n:03d}"
 
 
@@ -106,6 +109,16 @@ class Attivita(db.Model):
     ts = db.Column(db.DateTime, default=now, index=True)
     metodo = db.Column(db.String(10))
     path = db.Column(db.String(255))
+
+
+class ValutazioneAllievo(db.Model):
+    __tablename__ = "valutazioni_allievi_lab"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    voto = db.Column(db.Float)
+    stato = db.Column(db.String(30), default="in corso", nullable=False)
+    commento = db.Column(db.String(1000), default="")
+    aggiornata = db.Column(db.DateTime, default=now, onupdate=now)
 
 
 class Esercitazione(db.Model):
@@ -700,6 +713,45 @@ class ProgressivoAnnuo(db.Model):
     employee = db.relationship("Employee")
 
 
+class ProgressivoTrattamento(db.Model):
+    """Credito integrativo importato: separato per non alterare progressivi storici esistenti."""
+    __tablename__ = "progressivi_trattamento"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    progressivo_id = db.Column(db.Integer, db.ForeignKey("progressivi_annui.id", ondelete="CASCADE"), nullable=False, unique=True)
+    importo = db.Column(db.Float, nullable=False)
+
+
+class PraticaIndennita(db.Model):
+    """Fascicolo didattico mensile, separato dalle assenze e dai cedolini preesistenti."""
+    __tablename__ = "pratiche_indennita"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    leave_id = db.Column(db.Integer, db.ForeignKey("leaves.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    rmg = db.Column(db.Float, nullable=False)
+    aliquota = db.Column(db.Float, nullable=False, default=0.)
+    giorni_indennizzabili = db.Column(db.Integer, nullable=False, default=0)
+    carenza_pct = db.Column(db.Float, nullable=False, default=60.)
+    integrazione_pct = db.Column(db.Float, nullable=False, default=0.)
+    __table_args__ = (db.UniqueConstraint("workspace_id", "leave_id", "mese"),)
+
+
+class RequisitoSostitutiva(db.Model):
+    """Requisiti documentati del lavoratore per le imposte sostitutive del 5% e del 15% (L. 199/2025)."""
+    __tablename__ = "requisiti_sostitutiva"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    anno = db.Column(db.Integer, nullable=False)
+    reddito_precedente = db.Column(db.Float, nullable=False)
+    incremento = db.Column(db.Float, nullable=False, default=0.)
+    gia_agevolato_15 = db.Column(db.Float, nullable=False, default=0.)
+    rinuncia_5 = db.Column(db.Boolean, nullable=False, default=False)
+    rinuncia_15 = db.Column(db.Boolean, nullable=False, default=False)
+    __table_args__ = (db.UniqueConstraint("workspace_id", "employee_id", "anno"),)
+
+
 class Cessazione(db.Model):
     """Cessazione del rapporto di lavoro: prospetto del TFR e busta di liquidazione (struttura IT_CESS)."""
     __tablename__ = "cessazioni"
@@ -873,8 +925,460 @@ class AiStato(db.Model):
     __table_args__ = (db.UniqueConstraint("workspace_id", "chiave", name="uq_ai_stato_ws_chiave"),)
 
 
-WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
+WORKSPACE_MODELS = [AiStato, ControlloPersonale, DocumentoDipendente, CorsoPartecipante, Corso, VisitaMedica, EmployeeCalendar, EsercizioSpunta,Contabilizzazione, Cessazione, PraticaIndennita, RequisitoSostitutiva, ProgressivoTrattamento, ProgressivoAnnuo, MailMail, Message, PayslipLine, PayslipWorkedDays, PayslipInput, Payslip, PayslipRun,
                     Leave, Familiare, Contract, Employee, RuleInput, SalaryRule, PayrollStructure,
                     SalaryRuleCategory, ContributionRegister, Partner, ResourceCalendarLeave,
                     ResourceCalendarAttendance, ResourceCalendar, LeaveType, Livello, Parametro,
                     ScaglioneIrpef]
+
+
+class TentativoAccesso(db.Model):
+    """Tentativi falliti: chiave pseudonimizzata, finestra breve; nessuna password o IP in chiaro."""
+    __tablename__ = "tentativi_accesso"
+    id = db.Column(db.Integer, primary_key=True)
+    chiave = db.Column(db.String(64), nullable=False, index=True)
+    il = db.Column(db.DateTime, nullable=False, index=True)
+
+
+class PraticaGenitorialita(db.Model):
+    """Fascicolo LAB mensile: parametri documentati, senza dati sanitari."""
+    __tablename__ = "pratiche_genitorialita"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    leave_id = db.Column(db.Integer, db.ForeignKey("leaves.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    evento = db.Column(db.String(40), nullable=False)
+    rmg = db.Column(db.Numeric(12, 4), nullable=False)
+    aliquota = db.Column(db.Numeric(5, 2), nullable=False)
+    giorni_indennizzabili = db.Column(db.Integer, nullable=False)
+    integrazione_pct = db.Column(db.Numeric(5, 2), nullable=False)
+    anticipato = db.Column(db.Boolean, nullable=False)
+    fonte_parametri = db.Column(db.String(500), nullable=False)
+    __table_args__ = (
+        db.UniqueConstraint("workspace_id", "leave_id", "mese"),
+        db.CheckConstraint("rmg > 0"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100"),
+        db.CheckConstraint("integrazione_pct >= 0 AND integrazione_pct <= 100"),
+        db.CheckConstraint("giorni_indennizzabili >= 1 AND giorni_indennizzabili <= 31"),
+        db.CheckConstraint("evento IN ('maternita_obbligatoria', 'paternita_obbligatoria')"),
+    )
+
+# Eliminare i fascicoli P1 prima delle assenze durante il reset didattico.
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(PraticaIndennita), PraticaGenitorialita)
+
+
+class TentativoP1(db.Model):
+    __tablename__ = "tentativi_p1"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    cedolino_id = db.Column(db.Integer, db.ForeignKey("payslips.id", ondelete="CASCADE"), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=now)
+    __table_args__ = (db.CheckConstraint("punti >= 0 AND punti <= 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip), TentativoP1)
+
+
+class Autorizzazione104Lab(db.Model):
+    __tablename__ = "autorizzazioni_104_lab"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    modalita = db.Column(db.String(10), nullable=False)
+    limite = db.Column(db.Numeric(8,2), nullable=False)
+    ore_giornata = db.Column(db.Numeric(5,2), nullable=False)
+    retribuzione_oraria = db.Column(db.Numeric(12,4), nullable=False)
+    aliquota = db.Column(db.Numeric(5,2), nullable=False)
+    anticipato = db.Column(db.Boolean, nullable=False)
+    fonte = db.Column(db.String(500), nullable=False)
+    __table_args__ = (db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("modalita IN ('giorni','ore')"),
+        db.CheckConstraint("limite > 0 AND ore_giornata > 0 AND retribuzione_oraria > 0"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee), Autorizzazione104Lab)
+
+
+class TentativoP2(db.Model):
+    __tablename__="tentativi_p2"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip),TentativoP2)
+
+
+class PraticaTerziLab(db.Model):
+    __tablename__="pratiche_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    tipo=db.Column(db.String(20),nullable=False)
+    creditore=db.Column(db.String(160),nullable=False)
+    riferimento=db.Column(db.String(80),nullable=False)
+    decorrenza=db.Column(db.Date,nullable=False)
+    debito=db.Column(db.Numeric(14,2),nullable=False)
+    rata=db.Column(db.Numeric(14,2),nullable=False)
+    limite_pct=db.Column(db.Numeric(5,2),nullable=False)
+    priorita=db.Column(db.Integer,nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","riferimento"),
+        db.CheckConstraint("tipo IN ('cessione','delega','pignoramento')"),
+        db.CheckConstraint("debito > 0 AND rata > 0 AND priorita > 0"),
+        db.CheckConstraint("limite_pct >= 0 AND limite_pct <= 100"))
+
+class LimiteTerziLab(db.Model):
+    __tablename__="limiti_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    percentuale=db.Column(db.Numeric(5,2),nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("percentuale >= 0 AND percentuale <= 100"))
+
+class RataTerziLab(db.Model):
+    __tablename__="rate_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    residuo_iniziale=db.Column(db.Numeric(14,2),nullable=False)
+    residuo_finale=db.Column(db.Numeric(14,2),nullable=False)
+    creditore=db.Column(db.String(160),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","cedolino_id"),
+        db.CheckConstraint("importo >= 0 AND residuo_finale >= 0 AND residuo_iniziale = importo + residuo_finale"))
+
+WORKSPACE_MODELS.insert(0,RataTerziLab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),PraticaTerziLab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),LimiteTerziLab)
+
+
+class VersamentoTerziLab(db.Model):
+    __tablename__="versamenti_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    rata_id=db.Column(db.Integer,db.ForeignKey("rate_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    data=db.Column(db.Date,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","riferimento","rata_id"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,VersamentoTerziLab)
+
+
+class TentativoP4(db.Model):
+    __tablename__="tentativi_p4"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti >= 0 AND punti <= 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP4)
+
+
+class StornoRataTerziLab(db.Model):
+    __tablename__="storni_rate_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    rata_id=db.Column(db.Integer,db.ForeignKey("rate_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    storno_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    motivo=db.Column(db.String(500),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","rata_id"),)
+
+WORKSPACE_MODELS.insert(0,StornoRataTerziLab)
+
+
+class AutorizzazioneCigLab(db.Model):
+    __tablename__="autorizzazioni_cig_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    tipo=db.Column(db.String(4),nullable=False)
+    ore_previste=db.Column(db.Numeric(8,2),nullable=False)
+    ore_autorizzate=db.Column(db.Numeric(8,2),nullable=False)
+    ore_sospese=db.Column(db.Numeric(8,2),nullable=False)
+    retribuzione_oraria=db.Column(db.Numeric(12,4),nullable=False)
+    aliquota=db.Column(db.Numeric(5,2),nullable=False)
+    massimale_orario=db.Column(db.Numeric(12,4),nullable=False)
+    modalita=db.Column(db.String(10),nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("tipo IN ('CIGO','CIGS','FIS')"),
+        db.CheckConstraint("modalita IN ('anticipo','diretto')"),
+        db.CheckConstraint("ore_sospese >= 0 AND ore_sospese <= ore_autorizzate AND ore_autorizzate <= ore_previste"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100 AND massimale_orario > 0 AND retribuzione_oraria > 0"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),AutorizzazioneCigLab)
+
+
+class TentativoP3(db.Model):
+    __tablename__="tentativi_p3"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip),TentativoP3)
+
+
+class ComunicazioneUnilavLab(db.Model):
+    __tablename__="comunicazioni_unilav_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    contract_id=db.Column(db.Integer,db.ForeignKey("contracts.id",ondelete="RESTRICT"),nullable=False)
+    evento=db.Column(db.String(20),nullable=False)
+    decorrenza=db.Column(db.Date,nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    impronta=db.Column(db.String(64),nullable=False)
+    stato=db.Column(db.String(20),nullable=False,default="bozza")
+    ricevuta=db.Column(db.Text)
+    motivo_annullamento=db.Column(db.String(500))
+    precedente_id=db.Column(db.Integer,db.ForeignKey("comunicazioni_unilav_lab.id",ondelete="SET NULL"))
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("stato IN ('bozza','accettata','annullata','rettificata')"),
+        db.UniqueConstraint("workspace_id","contract_id","impronta"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),ComunicazioneUnilavLab)
+
+
+class TentativoP5(db.Model):
+    __tablename__="tentativi_p5"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    contract_id=db.Column(db.Integer,db.ForeignKey("contracts.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),TentativoP5)
+
+
+class Pratica730Lab(db.Model):
+    __tablename__="pratiche_730_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    anno=db.Column(db.Integer,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    primo_mese=db.Column(db.Date,nullable=False)
+    mese_acconto=db.Column(db.Date,nullable=False)
+    credito=db.Column(db.Numeric(14,2),nullable=False)
+    debito=db.Column(db.Numeric(14,2),nullable=False)
+    acconto=db.Column(db.Numeric(14,2),nullable=False)
+    numero_rate=db.Column(db.Integer,nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","anno"),db.CheckConstraint("credito>=0 AND debito>=0 AND acconto>=0"),db.CheckConstraint("numero_rate BETWEEN 1 AND 12"))
+
+class Conguaglio730Lab(db.Model):
+    __tablename__="conguagli_730_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_730_lab.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    capienza_netto=db.Column(db.Numeric(14,2),nullable=False)
+    capienza_rimborso=db.Column(db.Numeric(14,2),nullable=False)
+    interessi=db.Column(db.Numeric(14,2),nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","mese"),)
+
+WORKSPACE_MODELS.insert(0,Conguaglio730Lab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),Pratica730Lab)
+
+
+class TentativoP6(db.Model):
+    __tablename__="tentativi_p6"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_730_lab.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP6)
+
+
+class AutoliquidazioneInailLab(db.Model):
+    __tablename__="autoliquidazioni_inail_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    anno=db.Column(db.Integer,nullable=False)
+    pat=db.Column(db.String(40),nullable=False)
+    rischio=db.Column(db.String(100),nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    stato=db.Column(db.String(12),nullable=False,default="bozza")
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","anno","pat","rischio"),db.CheckConstraint("stato IN ('bozza','confermata')"))
+
+WORKSPACE_MODELS.insert(0,AutoliquidazioneInailLab)
+
+
+class PagamentoInailLab(db.Model):
+    __tablename__="pagamenti_inail_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    autoliquidazione_id=db.Column(db.Integer,db.ForeignKey("autoliquidazioni_inail_lab.id",ondelete="RESTRICT"),nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    data=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","autoliquidazione_id","riferimento"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,PagamentoInailLab)
+
+
+class TentativoP7(db.Model):
+    __tablename__="tentativi_p7"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    autoliquidazione_id=db.Column(db.Integer,db.ForeignKey("autoliquidazioni_inail_lab.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP7)
+
+
+class CompetenzaP8Lab(db.Model):
+    __tablename__="competenze_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    tipo=db.Column(db.String(20),nullable=False)
+    mese_pagamento=db.Column(db.Date,nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    stato=db.Column(db.String(15),nullable=False,default="bozza")
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","riferimento"),db.CheckConstraint("tipo IN ('quattordicesima','arretrati')"),db.CheckConstraint("stato IN ('bozza','confermata')"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),CompetenzaP8Lab)
+
+
+class TentativoP8(db.Model):
+    __tablename__="tentativi_p8"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP8)
+
+
+class RateoP8Lab(db.Model):
+    __tablename__="ratei_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    fonte=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),db.CheckConstraint("importo >= 0"))
+
+class UtilizzoRateoP8Lab(db.Model):
+    __tablename__="utilizzi_ratei_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    rateo_id=db.Column(db.Integer,db.ForeignKey("ratei_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","competenza_id","rateo_id"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,UtilizzoRateoP8Lab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),RateoP8Lab)
+
+
+class RettificaP8Lab(db.Model):
+    __tablename__="rettifiche_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    motivo=db.Column(db.String(500),nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+
+WORKSPACE_MODELS.insert(0,RettificaP8Lab)
+
+
+class LiquidazioneP8Lab(db.Model):
+    __tablename__="liquidazioni_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    storno_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"))
+    snapshot=db.Column(db.Text,nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","competenza_id"),)
+
+WORKSPACE_MODELS.insert(0,LiquidazioneP8Lab)
+
+
+class ChiusuraMensileLab(db.Model):
+    __tablename__="chiusure_mensili_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    mese=db.Column(db.Date,nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    autore=db.Column(db.String(120),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    riaperta_il=db.Column(db.DateTime)
+    riaperta_da=db.Column(db.String(120))
+    motivo=db.Column(db.Text)
+
+WORKSPACE_MODELS.insert(0,ChiusuraMensileLab)
+
+
+class ChiusuraAnnualeLab(db.Model):
+    __tablename__="chiusure_annuali_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    anno=db.Column(db.Integer,nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    autore=db.Column(db.String(120),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    riaperta_il=db.Column(db.DateTime)
+    riaperta_da=db.Column(db.String(120))
+    motivo=db.Column(db.Text)
+
+WORKSPACE_MODELS.insert(0,ChiusuraAnnualeLab)
+
+
+class AperturaEsercizioLab(db.Model):
+    __tablename__="aperture_esercizio_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    anno=db.Column(db.Integer,nullable=False)
+    chiusura_id=db.Column(db.Integer,db.ForeignKey("chiusure_annuali_lab.id",ondelete="RESTRICT"),nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    autore=db.Column(db.String(120),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","anno"),)
+
+WORKSPACE_MODELS.insert(0,AperturaEsercizioLab)

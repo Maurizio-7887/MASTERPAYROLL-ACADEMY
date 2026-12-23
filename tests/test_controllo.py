@@ -6,7 +6,7 @@ def test_analisi_settembre(ws):
     an = analisi(ws.id, 2026, 9, 9)
     assert not an["vuoto"] and len(an["dipendenti"]) == 8
     t = an["totale"]
-    assert abs(t["costo"] - 26660.54) < 0.05            # somma della regola COSTO di settembre
+    assert abs(t["costo"] - 26124.88) < 0.05            # somma della regola COSTO di settembre
     d = {x["e"].last_name: x for x in an["dipendenti"]}
     # Verdi: 176 h teoriche, 16 h di ferie, 8 h di permesso non retribuito
     assert d["Verdi"]["ore_teoriche"] == 176 and d["Verdi"]["ore_pagate"] == 168 and d["Verdi"]["ore_lavorate_tot"] == 152
@@ -27,7 +27,7 @@ def test_budget_effetti_sommano(ws):
     righe, tot = confronto_budget(an, bud)
     s = next(r for r in righe if r["reparto"] == "Saldatura")
     assert abs(s["eff_ore"] + s["eff_costo"] - s["scost"]) < 0.01
-    assert s["scost"] > 0                                  # 6.174,65 effettivi contro 5.900 di budget
+    assert abs(s["scost"] + 261.01) < .02  # apprendistato corretto: 5638,99 contro 5900
 
 
 def test_premio(ws):

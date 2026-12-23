@@ -3,6 +3,7 @@
 {% block title %}Assenze{% endblock %}
 {% block controlpanel %}{% call cp([("Assenze", None)], "hr.leave") %}<a href="{{ url_for('assenze.leave') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuovo</a>{% endcall %}{% endblock %}
 {% block content %}
+<div class="card mb-3"><div class="card-body"><h2 class="h5">Laboratori specialistici paghe</h2><div class="row g-2">{% for endpoint,nome in [('verifica_p1','P1 — Maternità e paternità'),('permessi104','P2 — Permessi 104'),('cassa_integrazione','P3 — Cassa integrazione'),('trattenute_terzi','P4 — Trattenute terzi'),('unilav','P5 — UniLav'),('assistenza_730','P6 — Assistenza 730'),('autoliquidazione_inail','P7 — INAIL'),('competenze_p8','P8 — Quattordicesima e arretrati')] %}<div class="col-12 col-md-6 col-xl-3"><a class="btn btn-outline-primary w-100 text-start" href="{{url_for('assenze.'~endpoint)}}">{{nome}}</a></div>{% endfor %}</div><h2 class="h5 mt-3">Controlli e chiusure</h2><div class="row g-2">{% for endpoint,nome in [('controllo_mensile','Controllo mensile'),('chiusure_mensili','Chiusure mensili'),('chiusure_annuali','Chiusura annuale'),('progressivi_integrati','Progressivi annuali'),('riconcilia_adempimenti','F24 / UniEmens'),('riconcilia_cu','CU / Conguaglio'),('apertura_esercizio','Apertura esercizio')] %}<div class="col-12 col-md-6 col-xl-3"><a class="btn btn-outline-secondary w-100 text-start" href="{{url_for('assenze.'~endpoint)}}">{{nome}}</a></div>{% endfor %}</div></div></div>
 {% set labels = {'draft':'Bozza','confirm':'Da approvare','validate':'Approvata','refuse':'Rifiutata'} %}
 <form class="o-filters d-flex gap-2 align-items-center mb-2">
   <div class="btn-group btn-group-sm">
@@ -18,7 +19,7 @@
     <tr class="click" data-href="{{ url_for('assenze.leave', leave_id=lv.id) }}"><td>{{ lv.employee.name }}</td><td><span class="badge" style="background:{{ lv.holiday_status.color }}">{{ lv.holiday_status.name }}</span></td><td class="code">{{ lv.holiday_status.code }}</td>
       <td>{{ lv.date_from|data }}</td><td>{{ lv.date_to|data }}</td><td class="small">{% if lv.request_unit_hours %}{{ lv.hour_from|num }} - {{ lv.hour_to|num }}{% else %}giorno intero{% endif %}</td>
       <td class="num">{{ durate[lv.id][0]|num }}</td><td class="num">{{ durate[lv.id][1]|num }}</td><td class="small">{{ lv.name }}</td><td>{{ badge(lv.state, labels) }}</td>
-      <td class="text-nowrap"><form method="post" class="d-inline">{{ csrf() }}<input type="hidden" name="leave_id" value="{{ lv.id }}">
+      <td class="text-nowrap">{% if lv.holiday_status.code in ('INF','CONG') %}<a class="btn btn-sm btn-outline-primary py-0" href="{{url_for('assenze.indennita',leave_id=lv.id)}}">Pratica</a> {% endif %}<form method="post" class="d-inline">{{ csrf() }}<input type="hidden" name="leave_id" value="{{ lv.id }}">
         {% if lv.state != 'validate' %}<button class="btn btn-sm btn-outline-success py-0" name="action" value="validate">Approva</button>{% endif %}
         {% if lv.state != 'refuse' %}<button class="btn btn-sm btn-outline-secondary py-0" name="action" value="refuse">Rifiuta</button>{% endif %}
         <button class="btn btn-sm btn-link text-danger py-0" name="action" value="delete" data-confirm="Eliminare l'assenza?"><i class="bi bi-trash"></i></button></form></td></tr>

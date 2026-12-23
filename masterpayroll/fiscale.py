@@ -115,12 +115,15 @@ def detrazioni_familiari(reddito, familiari, ref_date=None):
     return totale
 
 
-def cuneo_indennita(reddito):
+def cuneo_indennita(reddito, giorni=365):
     """Somma esente annua del cuneo fiscale (redditi fino a 20.000 €)."""
     r = float(reddito)
     if r <= 0 or r > 20000:
         return 0.0
-    perc = 7.1 if r <= 8500 else 5.3 if r <= 15000 else 4.8
+    if giorni <= 0:
+        return 0.0
+    annualizzato = r * 365 / min(365, giorni)
+    perc = 7.1 if annualizzato <= 8500 else 5.3 if annualizzato <= 15000 else 4.8
     return r * perc / 100
 
 
@@ -134,25 +137,45 @@ def cuneo_detrazione(reddito):
     return 1000 * (40000 - r) / 8000
 
 
-def trattamento_integrativo_spetta(reddito, scaglioni=None):
+def trattamento_integrativo_spetta(reddito, scaglioni=None, agevolato=0.0):
     """Trattamento integrativo (ex bonus 100 €): reddito fino a 15.000 € e non incapiente."""
     r = float(reddito)
     if r <= 0 or r > 15000:
         return False
-    return irpef_annua(r, scaglioni) > detrazione_lavoro(r) - 75
+    # le somme a imposta sostitutiva non contano per la soglia, ma contano per la capienza
+    return irpef_annua(r + agevolato, scaglioni) > detrazione_lavoro(r) - 75
 
 
-def irpef_dovuta_annua(imponibile, familiari=(), giorni=365, scaglioni=None, ref_date=None):
+def detrazione_lavoro_periodo(reddito, giorni=365, determinato=False):
+    """Art. 13 TUIR: minimo solo nella prima fascia, per un periodo di lavoro positivo."""
+    giorni = min(365, max(0, giorni))
+    if reddito <= 0 or not giorni:
+        return 0.0
+    base = detrazione_lavoro(reddito) * giorni / 365
+    return max(base, 1380.0 if determinato else 690.0) if reddito <= 15000 else base
+
+
+def trattamento_integrativo_annuo(reddito, giorni=365, determinato=False, scaglioni=None, agevolato=0.0):
+    """Caso didattico <=15.000 €; le detrazioni personali della fascia 15–28 mila non sono modellate."""
+    giorni = min(365, max(0, giorni))
+    if not giorni or not 0 < reddito <= 15000:
+        return 0.0
+    if irpef_annua(reddito + agevolato, scaglioni) <= detrazione_lavoro_periodo(reddito, giorni, determinato) - 75 * giorni / 365:
+        return 0.0
+    return 1200 * giorni / 365
+
+
+def irpef_dovuta_annua(imponibile, familiari=(), giorni=365, scaglioni=None, ref_date=None, determinato=False):
     """IRPEF netta dell'anno per il CONGUAGLIO: imposta lorda sugli scaglioni meno le detrazioni annue.
 
     La detrazione per lavoro dipendente spetta per i giorni di lavoro nell'anno (art. 13 TUIR: × giorni / 365);
     le detrazioni per familiari e l'ulteriore detrazione del cuneo si calcolano sul reddito dell'anno."""
     r = max(0.0, float(imponibile))
     lorda = irpef_annua(r, scaglioni)
-    detr = detrazione_lavoro(r) * min(365, max(0, giorni)) / 365
+    detr = detrazione_lavoro_periodo(r, giorni, determinato)
     detr += detrazioni_familiari(r, list(familiari or []), ref_date)
     if 20000 < r <= 40000:
-        detr += cuneo_detrazione(r)
+        detr += cuneo_detrazione(r) * min(365, max(0, giorni)) / 365
     return round(max(0.0, lorda - detr), 2)
 
 
@@ -177,9 +200,12 @@ def make_helpers(scaglioni=None, ref_date=None):
             reddito, [getattr(f, "_record", f) for f in familiari], ref_date),
         "cuneo_indennita": cuneo_indennita,
         "cuneo_detrazione": cuneo_detrazione,
-        "trattamento_integrativo_spetta": lambda reddito: trattamento_integrativo_spetta(reddito, scaglioni),
-        "irpef_dovuta_annua": lambda imponibile, familiari=(), giorni=365: irpef_dovuta_annua(
-            imponibile, [getattr(f, "_record", f) for f in familiari], giorni, scaglioni, ref_date),
+        "trattamento_integrativo_spetta": lambda reddito, agevolato=0.0: trattamento_integrativo_spetta(
+            reddito, scaglioni, agevolato),
+        "irpef_dovuta_annua": lambda imponibile, familiari=(), giorni=365, determinato=False: irpef_dovuta_annua(
+            imponibile, [getattr(f, "_record", f) for f in familiari], giorni, scaglioni, ref_date, determinato),
+        "trattamento_integrativo_annuo": lambda reddito, giorni=365, determinato=False, agevolato=0.0: trattamento_integrativo_annuo(
+            reddito, giorni, determinato, scaglioni, agevolato),
         "aliquota_media_tfr": lambda imponibile, mesi: aliquota_media_tfr(imponibile, mesi, scaglioni),
     }
 
@@ -195,7 +221,7 @@ HELPER_DOCS = [
     ("tools.detrazione_figli(reddito, n)", "Detrazione annua per n figli a carico dai 21 ai 30 anni."),
     ("tools.cuneo_indennita(reddito)", "Somma esente annua del cuneo fiscale (fino a 20.000 €)."),
     ("tools.cuneo_detrazione(reddito)", "Ulteriore detrazione annua del cuneo fiscale (20.000-40.000 €)."),
-    ("tools.trattamento_integrativo_spetta(reddito)", "Vero/Falso: spetta il trattamento integrativo?"),
+    ("tools.trattamento_integrativo_spetta(reddito)", "Vero/Falso: spetta il trattamento integrativo? Con (reddito, agevolato) conta anche le somme a imposta sostitutiva."),
     ("tools.irpef_dovuta_annua(imponibile, employee.familiari, giorni)",
      "Conguaglio: IRPEF netta dell'anno (scaglioni − detrazioni annue, lavoro × giorni/365)."),
     ("tools.aliquota_media_tfr(imponibile, mesi)", "Tassazione separata del TFR: aliquota media sul reddito di riferimento."),

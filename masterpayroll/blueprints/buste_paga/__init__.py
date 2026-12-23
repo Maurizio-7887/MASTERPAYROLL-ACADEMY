@@ -110,6 +110,10 @@ def payslip_new():
         slip = Payslip(workspace_id=g.ws.id, employee=emp, date_from=d1, date_to=d2,
                        contract_id=f_id("contract_id"), struct_id=f_id("struct_id"),
                        payslip_run_id=f_id("payslip_run_id"), credit_note=f_bool("credit_note"))
+        if slip.payslip_run_id:
+            lotto = ws_get(PayslipRun, slip.payslip_run_id)
+            if lotto.state != "draft" or (d1, d2) != (lotto.date_start, lotto.date_end):
+                raise payroll.UserError("Scegli un gruppo aperto con lo stesso periodo.")
         if slip.contract_id:
             ws_get(Contract, slip.contract_id)
         if slip.struct_id:
@@ -140,11 +144,41 @@ def payslip_new():
 def payslip(slip_id):
     slip = ws_get(Payslip, slip_id)
     if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        db.session.refresh(slip)
         action = request.form.get("action", "save")
         a = author()
         if action == "note":
             post_note("hr.payslip", slip.id)
             return redirect(url_for("buste_paga.payslip", slip_id=slip.id, tab=request.form.get("tab")) + "#chatter")
+        if action == "progressivo_trattamento":
+            if slip.state not in ("draft", "verify"):
+                raise payroll.UserError("Inserisci il progressivo solo prima della conferma.")
+            payroll.verifica_lotto_aperto(slip)
+            from ...models import ProgressivoAnnuo, ProgressivoTrattamento
+            import math
+            pr = ws_get(ProgressivoAnnuo, f_id("progressivo_id"))
+            if pr.employee_id != slip.employee_id or pr.anno != slip.date_to.year:
+                raise payroll.UserError("Progressivo non riferito al cedolino.")
+            try:
+                importo = float(request.form.get("importo_storico", "").replace(",", "."))
+                if not math.isfinite(importo) or not 0 <= importo <= 1200:
+                    raise ValueError()
+            except ValueError:
+                raise payroll.UserError("Indica il credito integrativo storico noto (da 0 a 1.200 euro).")
+            rec = ProgressivoTrattamento.query.filter_by(workspace_id=g.ws.id, progressivo_id=pr.id).first()
+            if rec is None:
+                db.session.add(ProgressivoTrattamento(workspace_id=g.ws.id, progressivo_id=pr.id, importo=importo))
+            else:
+                rec.importo = importo
+            # Ricalcola: evita di confermare una busta con dati storici ora diversi.
+            payroll.compute_sheet(slip, a)
+            db.session.commit()
+            flash("Progressivo registrato e busta ricalcolata.", "success")
+            return redirect(url_for("buste_paga.payslip", slip_id=slip.id))
+        if action in ("save", "compute_sheet", "action_payslip_done", "action_payslip_draft",
+                      "action_payslip_cancel", "onchange_employee", "delete", "save_lines"):
+            payroll.verifica_lotto_aperto(slip)
         if action == "save" or action == "compute_sheet":
             _save_payslip_form(slip)
         if action == "compute_sheet":
@@ -193,8 +227,13 @@ def payslip(slip_id):
             flash("Salvato.", "success")
         db.session.commit()
         return redirect(url_for("buste_paga.payslip", slip_id=slip.id, tab=request.form.get("tab", "")))
-    editable = slip.state in ("draft", "verify")
-    return render_template("buste_paga/payslip_form.html", slip=slip, editable=editable, tab=request.args.get("tab") or "input",
+    editable = slip.state in ("draft", "verify") and not (slip.payslip_run and slip.payslip_run.state == "close")
+    progressivi_mancanti = []
+    if slip.contract and (slip.date_to.month == 12 or (slip.struct and slip.struct.code == "IT_CESS")):
+        from ...models import ProgressivoAnnuo, ProgressivoTrattamento
+        progressivi_mancanti = [p for p in ProgressivoAnnuo.query.filter_by(workspace_id=g.ws.id, employee_id=slip.employee_id, anno=slip.date_to.year)
+                                 if not ProgressivoTrattamento.query.filter_by(workspace_id=g.ws.id, progressivo_id=p.id).first()]
+    return render_template("buste_paga/payslip_form.html", slip=slip, editable=editable, progressivi_mancanti=progressivi_mancanti, tab=request.args.get("tab") or "input",
         contracts=[c for c in slip.employee.contract_ids if c.state in ("open", "close")],
         structures=ws_query(PayrollStructure).all(), runs=ws_query(PayslipRun).all(),
         messages=messages_for("hr.payslip", slip.id), cat_totals=_category_totals(slip),
@@ -234,7 +273,11 @@ def _save_payslip_form(slip):
         sid = f_id("struct_id")
         slip.struct_id = ws_get(PayrollStructure, sid).id if sid else None
         rid = f_id("payslip_run_id")
-        slip.payslip_run_id = ws_get(PayslipRun, rid).id if rid else None
+        if rid:
+            lotto = ws_get(PayslipRun, rid)
+            if lotto.state != "draft" or (d1, d2) != (lotto.date_start, lotto.date_end):
+                raise payroll.UserError("Scegli un gruppo aperto con lo stesso periodo.")
+        slip.payslip_run_id = rid if rid else None
         slip.credit_note = f_bool("credit_note")
         slip.note = f_text("note")
         slip.hide_child_lines = f_bool("hide_child_lines")

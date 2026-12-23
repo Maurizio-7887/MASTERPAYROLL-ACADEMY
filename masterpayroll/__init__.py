@@ -37,8 +37,8 @@ def _db_url():
 
 
 def _fallback_secret():
-    """Senza SECRET_KEY tutti i worker devono comunque condividere la stessa chiave."""
-    return hashlib.sha256(("masterpayroll-" + _db_url()).encode()).hexdigest()
+    """Chiave casuale per la sola esecuzione locale; in produzione usare SECRET_KEY."""
+    return secrets.token_urlsafe(32)
 
 
 def euro(value, decimals=2):
@@ -83,12 +83,15 @@ def data(d, fmt="%d/%m/%Y"):
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    if not test_config and (os.environ.get("DATABASE_URL") or os.environ.get("RAILWAY_ENVIRONMENT")) and not os.environ.get("SECRET_KEY"):
+        raise RuntimeError("SECRET_KEY obbligatoria nell’ambiente di produzione.")
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY") or _fallback_secret(),
         SQLALCHEMY_DATABASE_URI=_db_url(),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
         SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=bool(os.environ.get("DATABASE_URL")) and os.environ.get("COOKIE_SICURO", "1") == "1",
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=8 * 1024 * 1024,  # documenti dei dipendenti: file fino a 5 MB
         ADMIN_USERNAME=os.environ.get("ADMIN_USERNAME", "docente"),
@@ -158,8 +161,7 @@ def _ensure_admin(app):
     pwd = app.config["ADMIN_PASSWORD"]
     if not pwd:
         pwd = secrets.token_urlsafe(9)
-        app.logger.warning("ADMIN_PASSWORD non impostata: password docente generata = %s", pwd)
-        print(f"[MasterPayroll] Utente docente '{username}' creato con password: {pwd}", flush=True)
+        app.logger.warning("ADMIN_PASSWORD non impostata: configurarla per accedere come docente.")
     user = User(username=username, display_name="Docente", role="docente")
     user.set_password(pwd)
     db.session.add(user)
@@ -172,17 +174,38 @@ def _load_user(user_id):
 
 
 def ensure_workspace(user):
-    """Crea e popola l'ambiente dell'utente al primo accesso."""
+    """Crea e aggiorna l'ambiente senza inizializzazioni concorrenti in PostgreSQL."""
     from .models import Parametro
-    from .seed import seed_workspace
-    ws = user.workspace
+    from .seed import seed_workspace, upgrade_workspace
+    from .payroll import blocca_workspace
+    from sqlalchemy import text
+
+    uid = user.id
+    codici = ("SCADENZE_PREAVVISO_GG", "AUDIT_2026_V2", "AUDIT_2026_V3", "AUDIT_2026_V4", "AUDIT_P1", "AUDIT_P2", "AUDIT_P3")
+
+    def completo(ws):
+        return ws is not None and all(
+            Parametro.query.filter_by(workspace_id=ws.id, codice=k).first() is not None
+            for k in codici)
+
+    ws = Workspace.query.filter_by(owner_id=uid).first()
+    if completo(ws):
+        return ws
+
+    # Namespace distinto: protegge anche il primo accesso, quando ws.id non esiste.
+    if db.session.get_bind().dialect.name == "postgresql":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(:ns, :uid)"),
+                           {"ns": 901649, "uid": uid})
+    ws = Workspace.query.filter_by(owner_id=uid).populate_existing().first()
     if ws is None:
         ws = Workspace(owner=user)
         db.session.add(ws)
-        db.session.commit()
+        db.session.flush()  # nessun commit prima del seed: il lock resta acquisito
+    blocca_workspace(ws.id)
     if not Parametro.query.filter_by(workspace_id=ws.id).first():
         seed_workspace(ws)
-    elif not Parametro.query.filter_by(workspace_id=ws.id, codice="SCADENZE_PREAVVISO_GG").first():
-        from .seed import upgrade_workspace
-        upgrade_workspace(ws)  # ambiente creato con una versione precedente: si aggiunge ciò che manca
+    elif not completo(ws):
+        upgrade_workspace(ws)
+    else:
+        db.session.commit()  # rilascia i lock dopo il ricontrollo
     return ws

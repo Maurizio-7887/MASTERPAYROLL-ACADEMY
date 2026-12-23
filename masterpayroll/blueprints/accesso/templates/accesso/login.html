@@ -1,14 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="login-box card p-4">
-  <h1 class="h4 page-title mb-1"><i class="bi bi-cash-coin"></i> MasterPayroll <span class="text-warning">Academy</span></h1>
-  <p class="text-muted small mb-4">Laboratorio di elaborazione paghe per la formazione</p>
-  <form method="post">
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <div class="mb-3"><label class="form-label">Utente</label><input name="username" class="form-control" autofocus autocapitalize="none" required></div>
-    <div class="mb-3"><label class="form-label">Password</label><input name="password" type="password" class="form-control" required></div>
-    <button class="btn btn-primary w-100">Accedi</button>
-  </form>
-  <p class="small text-muted mt-3 mb-0">Le credenziali le fornisce il docente.</p>
-</div>
+<section class="mp-academy-access">
+  <div class="mp-academy-hero">
+    <div class="mp-academy-intro">
+      <p class="mp-academy-brand">MASTER CAMPUS ACADEMY</p>
+      <h1>Paghe e Personale <span>5.0</span></h1>
+      <p>Lavora nell'ufficio paghe di Ferro &amp; Transenne Srl: dai documenti del personale alla chiusura del mese.</p>
+      <ul><li>Dipendenti, contratti, CCNL e presenze</li><li>Cedolini, TFR, F24, LUL e CU</li><li>Contabilità e controllo del costo del personale</li><li>AI Lab: documenti, anomalie e assistente CCNL</li></ul>
+    </div>
+  </div>
+  <div class="mp-academy-login card">
+    <p class="mp-academy-brand">MASTERPAYROLL ACADEMY</p>
+    <h2>Accedi al gestionale</h2>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="mb-3"><label for="utente" class="form-label">Utente</label><input id="utente" name="username" class="form-control" autofocus autocomplete="username" autocapitalize="none" required></div>
+      <div class="mb-3"><label for="password" class="form-label">Password</label><input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required></div>
+      <button class="btn btn-primary w-100" type="submit">Entra nel gestionale</button>
+    </form>
+    <p class="small text-muted mt-3 mb-0">Le credenziali le fornisce il docente. Dati e calcoli simulati: non utilizzare per paghe reali.</p>
+    <details class="small text-muted mt-2"><summary>Dati e attività formative</summary><p>Il programma registra accessi, attività, avanzamento e dati di esercizio per consentire al docente di verificare il lavoro. Utilizza unicamente dati e documenti fittizi. Per informazioni, accesso o cancellazione dei dati del tuo account contatta il gestore del corso.</p></details>
+  </div>
+</section>
 {% endblock %}

@@ -6,16 +6,22 @@
 {% endblock %}
 {% block content %}
 {% set st = slip.state %}
+{% if slip.date_from.year == 2026 and slip.line_ids %}{% set agev = slip.get_salary_line_total('SOST5') + slip.get_salary_line_total('SOST15') %}<div class="alert alert-info small">{% if agev %}In questa busta {{ (-agev)|euro }} sono imposta sostitutiva del 5% o del 15%, al posto dell'IRPEF.{% else %}In questa busta non ci sono imposte sostitutive del 5% o del 15%: si applicano solo se i requisiti del lavoratore sono registrati prima del calcolo.{% endif %} <a href="{{ url_for('sostitutive.requisiti', dipendente=slip.employee_id) }}">Vedi i requisiti</a>. Simulazione didattica, non è un cedolino per uso reale.</div>{% endif %}
+{% if progressivi_mancanti %}<div class="alert alert-warning">Il trattamento integrativo storico non è noto: il relativo conguaglio non viene calcolato. Non inventare il dato; verifica il prospetto precedente con il docente. <details><summary>Virgilio: costruisci uno scenario di confronto</summary>{% for p in progressivi_mancanti %}<p>Imponibile fiscale importato: {{p.imponibile_fiscale|euro}} in {{p.mesi}} mesi. {% if p.mesi %}Proiezione lineare indicativa: {{(p.imponibile_fiscale * 12 / p.mesi)|euro}} annui. Massimo teorico del credito per {{p.mesi}} mesi: {{(100*p.mesi)|euro}}. Il credito erogato effettivo può essere diverso o zero: confronta i cedolini e inserisci esclusivamente il dato documentato.{% endif %}</p>{% endfor %}</details>
+{% if editable and not ws_altrui %}{% for p in progressivi_mancanti %}<form method="post" class="d-flex flex-wrap gap-2 mt-2 align-items-center">{{ csrf() }}
+<input type="hidden" name="progressivo_id" value="{{ p.id }}"><label for="storico-{{ p.id }}">Importo già erogato nei {{ p.mesi }} mesi importati (€)</label><input id="storico-{{ p.id }}" name="importo_storico" type="number" step="0.01" min="0" max="1200" required>
+<button class="btn btn-sm btn-warning" name="action" value="progressivo_trattamento">Registra e ricalcola</button></form>{% endfor %}{% endif %}</div>{% endif %}
+{% if slip.contract and slip.contract.contract_type == 'apprendistato' %}<div class="alert alert-info">Apprendistato: la contribuzione di questo simulatore è parametrica e non rappresenta tutti gli sgravi e fondi applicabili. Non utilizzare il risultato per un cedolino reale.</div>{% endif %}
 <form method="post" id="slipform">{{ csrf() }}
 <input type="hidden" name="tab" id="tabfield" value="{{ tab }}">
 <div class="o-form-header">
   <div class="d-flex flex-wrap gap-1">
-    {% if st == 'verify' %}<button class="btn btn-sm btn-primary" name="action" value="action_payslip_done">Conferma</button>{% endif %}
+    {% if editable and st == 'verify' %}<button class="btn btn-sm btn-primary" name="action" value="action_payslip_done">Conferma</button>{% endif %}
     {% if st == 'done' %}<button class="btn btn-sm btn-secondary" name="action" value="refund_sheet" data-confirm="Creare lo storno (nota di credito) di questa busta?">Storno</button>{% endif %}
-    {% if st in ('draft','verify') %}<button class="btn btn-sm {{ 'btn-primary' if st == 'draft' else 'btn-secondary' }}" name="action" value="compute_sheet">Calcola scheda</button>{% endif %}
-    {% if st in ('cancel','verify') %}<button class="btn btn-sm btn-secondary" name="action" value="action_payslip_draft">Imposta a bozza</button>{% endif %}
-    {% if st in ('draft','verify') or (st == 'done' and ws.allow_cancel_payslips) %}<button class="btn btn-sm btn-secondary" name="action" value="action_payslip_cancel" data-confirm="Annullare (rifiutare) la busta paga?">Annulla busta paga</button>{% endif %}
-    {% if st in ('draft','verify') %}<button class="btn btn-sm btn-secondary" name="action" value="onchange_employee" title="Ricalcola contratto, struttura, giorni lavorati e apporti">Riestrai dati busta paga</button>{% endif %}
+    {% if editable %}<button class="btn btn-sm {{ 'btn-primary' if st == 'draft' else 'btn-secondary' }}" name="action" value="compute_sheet">Calcola scheda</button>{% endif %}
+    {% if st in ('cancel','verify') and (not slip.payslip_run or slip.payslip_run.state != 'close') %}<button class="btn btn-sm btn-secondary" name="action" value="action_payslip_draft">Imposta a bozza</button>{% endif %}
+    {% if (not slip.payslip_run or slip.payslip_run.state != 'close') and (st in ('draft','verify') or (st == 'done' and ws.allow_cancel_payslips)) %}<button class="btn btn-sm btn-secondary" name="action" value="action_payslip_cancel" data-confirm="Annullare (rifiutare) la busta paga?">Annulla busta paga</button>{% endif %}
+    {% if editable %}<button class="btn btn-sm btn-secondary" name="action" value="onchange_employee" title="Ricalcola contratto, struttura, giorni lavorati e apporti">Riestrai dati busta paga</button>{% endif %}
     <div class="btn-group">
       <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-printer"></i> Stampa</button>
       <ul class="dropdown-menu">

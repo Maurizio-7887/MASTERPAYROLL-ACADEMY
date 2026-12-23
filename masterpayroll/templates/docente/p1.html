@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Monitoraggio P1 – {{ u.display_name }}</h1>
+<p>Tentativi: {{ tentativi|length }} · Migliore risultato: {{ migliore }}/100</p>
+{% for t in tentativi %}
+<h3>{{ t.created_at }} · Cedolino {{ t.cedolino_id }} · {{ t.punti }}/100</h3>
+{% for e in t.esiti|fromjson %}<p>{{ e.campo }}: doveva fare {{ e.atteso }}, ha risposto {{ e.risposta }}, valore registrato {{ e.effettivo }} · {{ e.punti }}/25</p>{% endfor %}
+{% else %}<p>Nessuna consegna P1.</p>{% endfor %}
+{% endblock %}

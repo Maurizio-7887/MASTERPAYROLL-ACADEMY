@@ -173,4 +173,13 @@ def test_esercizio_completo_dall_inizio_alla_fine(docente, app):
     assert "Santini" in sc
     lul = c.get("/lul?anno=2026&mese=10").get_data(as_text=True)
     assert "Santini" in lul
-    assert set(ESERCIZI) == {"completo-2026", "ottobre-dicembre-2026"}
+    assert set(ESERCIZI) == {"completo-2026", "ottobre-dicembre-2026", "laboratorio-specialistico"}
+    # Riferimento di regressione del capitolato: valori Dare/Avere dell'esercizio,
+    # non i saldi di dati esterni o di allievi già esistenti.
+    from masterpayroll.riepiloghi import buste_del_mese, prima_nota
+    for mese, atteso in ((10, 28966.44), (11, 29848.10), (12, 56118.90)):
+        righe = prima_nota(buste_del_mese(ws.id, 2026, mese))
+        dare = round(sum(r["dare"] for r in righe), 2)
+        avere = round(sum(r["avere"] for r in righe), 2)
+        assert dare == avere == atteso, (mese, dare, avere, atteso)
+

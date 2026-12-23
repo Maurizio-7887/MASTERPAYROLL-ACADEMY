@@ -112,3 +112,42 @@ textarea.code { min-height: 6rem; tab-size: 4; }
 @media (max-width: 1199.98px) { .guida { top: auto; height: 50vh; width: 100%; border-left: 0; border-top: 3px solid var(--mp-oro); }
   body.con-guida { padding-bottom: 50vh; } }
 @media print { .guida, .guida-apri { display: none !important; } body.con-guida { padding-right: 0; } }
+
+/* Accesso Master Campus, con fotografia locale e layout responsive. */
+.mp-academy-access{min-height:calc(100vh - 65px);display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:stretch;border-radius:16px;overflow:hidden;background:#eaf0f4;color:#17283b}
+.mp-academy-hero{position:relative;min-height:530px;display:flex;align-items:center;padding:clamp(28px,5vw,80px);background:#102336 url('accesso-payroll.webp') center center/cover no-repeat;color:white}
+.mp-academy-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,19,34,.97) 0%,rgba(8,19,34,.85) 32%,rgba(8,19,34,.10) 100%)}
+.mp-academy-intro{position:relative;max-width:520px}
+.mp-academy-brand{font-size:12px;letter-spacing:.13em;font-weight:800;color:#137c82;margin-bottom:14px}
+.mp-academy-intro .mp-academy-brand{color:#8ce3df}
+.mp-academy-intro h1{font-size:clamp(34px,4vw,60px);line-height:1.04;font-weight:750;margin:16px 0}
+.mp-academy-intro h1 span{display:block;color:#8ce3df}
+.mp-academy-intro p:not(.mp-academy-brand){font-size:18px;max-width:420px;line-height:1.55}
+.mp-academy-intro ul{padding-left:20px;line-height:1.9;font-weight:600;max-width:420px}
+.mp-academy-login{align-self:center;justify-self:center;width:calc(100% - 48px);max-width:420px;padding:32px;margin:24px;background:white;color:#17283b;border-color:#dde4ec;box-shadow:0 12px 40px #10233612}
+.mp-academy-login h2{font-size:25px;margin-bottom:24px}
+.mp-academy-login input{min-height:42px}
+.mp-academy-login .btn{background:#16485d;border-color:#16485d;padding:12px}
+.mp-academy-login .btn:hover{background:#137c82}
+@media(max-width:800px){.mp-academy-access{grid-template-columns:1fr}.mp-academy-hero{min-height:380px;padding:28px;background-position:65% center}.mp-academy-login{margin:22px auto 36px}.mp-academy-intro p:not(.mp-academy-brand){font-size:15px}.mp-academy-intro ul{font-size:13px}}
+
+/* Virgilio: la presentazione precede il lavoro e resta rivedibile dalla guida. */
+.virgilio-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:#e8c67a;color:#173451;font-family:Georgia,serif;font-weight:700;font-size:1.35rem}
+.virgilio-slide{width:min(740px,94vw);max-height:90vh;padding:0;border:0;border-radius:18px;background:#fff;color:#203449;box-shadow:0 24px 80px #102d4b52;overflow:auto}
+.virgilio-slide::backdrop{background:#10233abf;backdrop-filter:blur(3px)}
+.vi-header{display:flex;align-items:center;gap:14px;padding:24px 30px;background:linear-gradient(120deg,#163452,#245b7e);color:#fff}
+.vi-header .virgilio-avatar{width:3.3rem;height:3.3rem;font-size:2rem}.vi-header strong{font-size:1.3rem}.vi-header div div{font-size:.87rem;opacity:.85}
+.vi-body{padding:clamp(18px,4vw,36px)}.vi-cap{font-size:.85rem;color:#436781;font-weight:700}.vi-body h2{font-size:clamp(1.5rem,4vw,2.1rem);margin-bottom:1rem}.vi-body h3{font-size:1.05rem;margin-top:1.5rem}.vi-testo,.vi-obiettivi{line-height:1.65}.vi-obiettivi li{margin:.4rem 0}.vi-risultato{padding:14px 18px;border-left:4px solid #cfa44e;background:#f2f7fb;margin:1.2rem 0}.vi-body form{text-align:right}
+
+/* Virgilio, ritratto originale Master Academy */
+img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:center;border:2px solid #e8c67a;box-shadow:0 2px 6px #0002;vertical-align:middle}.vi-header img.virgilio-avatar{width:5rem;height:5rem;object-fit:cover}
+
+@media(min-width:992px) and (max-width:1450px){.mp-nav .nav-link{font-size:.77rem;padding-inline:.35rem!important}.mp-nav .navbar-brand{font-size:1rem}.mp-nav .navbar-collapse{flex-wrap:wrap}.mp-nav .navbar-nav{flex-wrap:wrap}}
+@media(max-width:768px){.table-responsive{max-width:100%;overflow-x:auto}.o-sheet,.o-content{min-width:0;max-width:100%}.o-sheet table{display:block;max-width:100%;overflow-x:auto}}
+
+/* Telefono e tablet: nessuna pagina più larga dello schermo; le tabelle scorrono dentro la loro cornice. */
+@media (max-width: 991px) {
+  form.d-flex { flex-wrap: wrap; }
+  .card, .o-sheet, .o-list, [class*="col-"] { min-width: 0; }
+  .card > table, .card-body > table, .o-sheet > table, .o-list > table { display: block; max-width: 100%; overflow-x: auto; }
+}

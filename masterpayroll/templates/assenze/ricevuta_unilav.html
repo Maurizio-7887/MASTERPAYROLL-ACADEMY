@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Ricevuta UniLav simulata</h1><p><strong>SIMULAZIONE DIDATTICA - NON INVIARE</strong></p><p>Protocollo: {{ricevuta.protocollo}}</p><p>Esito originario: {{ricevuta.esito}}</p><p>Stato attuale: {{c.stato}}</p><p style="overflow-wrap:anywhere">Impronta SHA-256: {{ricevuta.impronta}}</p><dl>{% for k,v in dati.items() %}<dt>{{k}}</dt><dd>{{v if v is not none else '—'}}</dd>{% endfor %}</dl>{% if c.motivo_annullamento %}<p>Motivo annullamento: {{c.motivo_annullamento}}</p>{% endif %}<button onclick="window.print()">Stampa ricevuta</button><a href="{{url_for('assenze.unilav')}}">Torna all'archivio</a>
+{% endblock %}

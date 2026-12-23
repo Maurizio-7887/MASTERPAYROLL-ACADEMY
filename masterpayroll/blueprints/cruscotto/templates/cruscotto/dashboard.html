@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, badge %}
 {% block content %}
+{% if valutazione %}<div class="alert alert-info"><b>Feedback docente · {{valutazione.stato}}</b>{% if valutazione.voto is not none %} · {{valutazione.voto}}/10{% endif %}<p class="mb-0">{{valutazione.commento}}</p></div>{% endif %}
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
   <div><h1 class="h4 page-title mb-0">{{ ws.name }}</h1><div class="text-muted small">{{ ws.street }} {{ ws.city }} · {{ ws.ccnl }}</div></div>
   <div class="d-flex gap-2">

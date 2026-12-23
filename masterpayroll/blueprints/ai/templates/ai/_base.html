@@ -5,7 +5,7 @@
 <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-2">
   <div><div class="small text-uppercase text-muted" style="letter-spacing:.06em"><a href="{{ url_for('ai.index') }}" class="text-muted text-decoration-none">AI Lab</a> · laboratorio {{ lab.n }}</div>
     <h1 class="h4 page-title mb-0"><i class="bi {{ lab.icona }}"></i> {{ lab.titolo }}</h1></div>
-  <div class="d-flex gap-2 align-items-center">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
     {% set es = esiti.get(lab.id) %}
     {% if es and es.superato %}<span class="badge bg-success"><i class="bi bi-check2-circle"></i> Esercitazione superata</span>
     {% elif es %}<span class="badge bg-warning text-dark">In corso: {{ es.dettaglio }}</span>

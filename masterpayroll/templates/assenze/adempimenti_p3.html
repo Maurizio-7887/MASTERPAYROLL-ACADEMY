@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}
+<h1>P3 — Riconciliazione previdenziale</h1><p>{{report.avviso}}</p><p><a href="{{url_for('assenze.cassa_integrazione')}}">Torna alle autorizzazioni</a></p>
+<form method="get"><label>Mese<input type="month" name="mese" value="{{mese}}" required></label><button>Consulta</button></form>
+<h2>F24 — credito da riconciliare</h2><p>{{report.f24}} € — Causale: {{report.causale}}. Non equivale a un F24 compilato.</p>
+<h2>UniEmens — controllo individuale</h2><div style="overflow-x:auto"><table class="table"><tr><th>Cedolino</th><th>Dipendente ID</th><th>Riduzione</th><th>Anticipo</th><th>Diretto lordo</th><th>Recupero</th><th>Netto cedolino</th><th>Storno</th></tr>{% for r in report.uniemens %}<tr><td>{{r.cedolino_id}}</td><td>{{r.dipendente_id}}</td><td>{{r.riduzione}}</td><td>{{r.anticipo}}</td><td>{{r.diretto}}</td><td>{{r.recupero}}</td><td>{{r.netto_cedolino}}</td><td>{{'Sì' if r.storno else 'No'}}</td></tr>{% endfor %}</table></div>
+<h2>CU — controllo importi</h2><p>{{report.nota_cu}}</p><p>{{report.nota_netto}}</p>
+<p><a href="{{url_for('assenze.verifica_p3')}}">Verifica P3</a></p>{% endblock %}

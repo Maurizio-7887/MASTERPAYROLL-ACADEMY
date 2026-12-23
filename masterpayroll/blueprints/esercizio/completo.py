@@ -3,7 +3,7 @@
 Stessa struttura dei passi dell'esercizio «ottobre-dicembre» (vedi __init__.py): la finestra a destra e il documento PDF
 scaricabile leggono questa stessa lista, quindi dicono sempre le stesse cose. Ogni passo comincia con il comando di menu
 («Menu») e indica campi e pulsanti con i nomi che si vedono sullo schermo.
-Si parte da un ambiente ripristinato; il nuovo assunto (matricola 0009) entra in tutte le buste da ottobre in poi.
+Si parte da un ambiente didattico iniziale; il nuovo assunto (matricola 0009) entra in tutte le buste da ottobre in poi.
 """
 import json
 from datetime import date
@@ -60,11 +60,11 @@ C1, C2, C3, C4, C5, C6 = ("1 · Si comincia", "2 · Un nuovo assunto", "3 · Le 
                           "4 · Il controllo del costo del personale", "5 · Novembre con l'AI Lab", "6 · Dicembre e fine anno")
 
 # ------------------------------------------------------------------------------------------------ 1 · Si comincia
-passo("pulito", C1, "Parti da un ambiente pulito", "cruscotto.dashboard",
+passo("pulito", C1, "Controlla l'ambiente di partenza", "cruscotto.dashboard",
       [("Menu", "clic sul logo MasterPayroll Academy (Cruscotto)"),
-       ("In fondo alla pagina", "nella casella scrivi RIPRISTINA"), ("Pulsante", "Ripristina l'ambiente"),
-       ("Dopo il ripristino", "8 dipendenti e il gruppo di settembre 2026 già confermato")],
-      nota="Il ripristino cancella solo il TUO ambiente. Questo esercizio si fa dall'inizio alla fine nell'ordine dei passi.")
+       ("Prima di iniziare", "8 dipendenti e gruppo di settembre 2026 già confermato per un nuovo allievo"),
+       ("Se hai già lavorato", "NON ripristinare: riprendi il primo passo non completato")],
+      nota="Il ripristino cancella i tuoi dati. Usalo solo se vuoi ricominciare da zero e hai concordato il ripristino con il docente.")
 passo("tabelle", C1, "Leggi le tabelle del CCNL: livelli e minimi", "impostazioni.tabelle",
       [("Menu", "Configurazione → Parametri, IRPEF, livelli CCNL, azienda"),
        ("Sezione «Livelli CCNL»", "trova il livello C1 «Operaio qualificato»: minimo 2.000 €, scatto 24,50 €"),
@@ -149,7 +149,7 @@ passo("leggi-santini", C3, "Leggi la prima busta di Santini", "gruppi.runs",
       nota="Le trattenute sono NEGATIVE, come in Odoo. Il TFR e i contributi dell'azienda non sono nella busta del dipendente.")
 passo("conferma-ott", C3, "Conferma le 9 buste di ottobre e chiudi il gruppo", "gruppi.runs",
       [("Menu", "Libro paga → Gruppi buste paga → «Ottobre 2026»"), ("Elenco buste", "spunta tutte le buste"),
-       ("Azione", "Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"), ("Poi", "pulsante «Chiudi lotto»")],
+       ("Azione", "Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"), ("Pulsante", "Chiudi lotto")],
       attesa="9 buste «Completata» e gruppo chiuso: da ora entrano in F24, LUL, contabilità e controllo.",
       check=lambda: _chiuso(_gruppo(*OTT), 9))
 passo("email-ott", C3, "Invia le buste di ottobre per email", "gruppi.runs",
@@ -209,8 +209,8 @@ passo("leggi-nov", C5, "Controlla una busta di novembre creata dall'AI Lab", "gr
        ("Tab «Giorni lavorati e apporti»", "STR25 = 1, STR50 = 6 (il 13 novembre è il patrono), malattia il 26-27"),
        ("Tab «Calcolo stipendio»", "righe STR25 e STR50 con le maggiorazioni")])
 passo("chiudi-nov", C5, "Conferma le 9 buste di novembre e chiudi il gruppo", "gruppi.runs",
-      [("Menu", "«Novembre 2026»"), ("Azione", "spunta tutte → Cambia stato → Conferma → Esegui sui selezionati"),
-       ("Poi", "pulsante «Chiudi lotto»")], check=lambda: _chiuso(_gruppo(*NOV), 9))
+      [("Menu", "Libro paga → Gruppi buste paga → «Novembre 2026»"), ("Azione", "spunta tutte → Cambia stato → Conferma"),
+       ("Pulsante", "Esegui sui selezionati"), ("Pulsante", "Chiudi lotto")], check=lambda: _chiuso(_gruppo(*NOV), 9))
 passo("ai-anomalie", C5, "AI Lab 3 · Trova le 7 anomalie nascoste nello storico", "ai.anomalie",
       [("Menu", "AI Lab → 3. Anomalie prima della chiusura"),
        ("Riquadro di destra", "reparto Saldatura, base 2026-07, mese 2026-09 → «Scomponi»: leggi le 3 cause"),
@@ -245,14 +245,19 @@ passo("tfr-galli", C5, "Simula il TFR in caso di dimissioni di Galli (senza conf
 # ------------------------------------------------------------------------------------------------ 6 · Dicembre e fine anno
 passo("tredicesima", C6, "Tredicesima: genera, conferma e chiudi", "gruppi.run_new",
       [("Menu", "Libro paga → Gruppi buste paga → «Nuovo»"), ("Nome", "Tredicesima 2026"),
-       ("Periodo", "01/12/2026 – 31/12/2026"), ("Struttura", "IT13 · CCNL Metalmeccanico Industria - tredicesima"),
-       ("Poi", "Salva → Genera buste paga (9) → spunta tutte → Cambia stato → Conferma → Chiudi lotto")],
+       ("Dal", "01/12/2026"), ("Al", "31/12/2026"), ("Struttura", "IT13 · CCNL Metalmeccanico Industria - tredicesima"),
+       ("Pulsante", "Salva"), ("Pulsante", "Genera buste paga"), ("Controlla", "9 dipendenti spuntati, poi «Genera»"),
+       ("Azione", "spunta tutte le buste → Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"),
+       ("Pulsante", "Chiudi lotto")],
       attesa="Santini ha 3 ratei (ottobre-dicembre), Moretti 7, gli altri 12. IRPEF all'aliquota marginale.",
       check=lambda: _chiuso(_gruppo(*DIC, struct="IT13"), 9))
 passo("dicembre", C6, "Buste di dicembre: genera, conferma e chiudi", "gruppi.run_new",
       [("Menu", "Libro paga → Gruppi buste paga → «Nuovo»"), ("Nome", "Dicembre 2026"),
-       ("Periodo", "01/12/2026 – 31/12/2026"), ("Struttura", "vuota"),
-       ("Poi", "Genera buste paga (9) → leggi il CONGUAGLIO di Moretti e Santini → Conferma tutte → Chiudi lotto")],
+       ("Dal", "01/12/2026"), ("Al", "31/12/2026"), ("Attenzione", "la struttura resta vuota: vale quella del contratto"),
+       ("Pulsante", "Salva"), ("Pulsante", "Genera buste paga"), ("Controlla", "9 dipendenti spuntati, poi «Genera»"),
+       ("Leggi", "il CONGUAGLIO nelle buste di Moretti e Santini"),
+       ("Azione", "spunta tutte le buste → Cambia stato → Conferma"), ("Pulsante", "Esegui sui selezionati"),
+       ("Pulsante", "Chiudi lotto")],
       attesa="Nelle buste di dicembre compare il conguaglio di fine anno (CONG_IRPEF, CONG_CUNEO).",
       check=lambda: _chiuso(_gruppo(*DIC), 9))
 passo("contab-dic", C6, "Registra le paghe di dicembre in contabilità", "contabilita.prima_nota_paghe",
@@ -268,6 +273,20 @@ passo("scadenzario", C6, "Controlla lo scadenzario del personale al 31 dicembre"
 passo("ai-regole", C6, "AI Lab 6 · Regole e rischi dell'AI sui dati dei lavoratori", "ai.regole",
       [("Menu", "AI Lab → 6. Regole e rischi"), ("Leggi", "la lezione: AI Act, GDPR, art. 4 dello Statuto, L. 132/2025"),
        ("Esercitazione", "10 domande → «Verifica» (almeno 8 giuste)")], check=lambda: _esito("regole"))
+passo("previdenza-lab", C6, "Riconcilia i dati previdenziali di ottobre (UniEmens simulato)", "f24.adempimenti_lab",
+      [("Menu", "Libro paga → Laboratorio UniEmens e 770"),
+       ("Periodo", "2026, Ottobre → Calcola riepiloghi"),
+       ("Controlla", "imponibile di ogni dipendente, contributi del dipendente e dell'azienda"),
+       ("Confronto", "saldo previdenziale teorico e F24 dello stesso mese"),
+       ("Verifica", "la malattia di Moretti deve ridurre il saldo per le indennità anticipate")],
+      nota="Non si genera né si invia il tracciato UniEmens ufficiale: esercizio di controllo delle fonti.",
+      args={"anno": 2026, "mese": 10})
+passo("ritenute-lab", C6, "Controlla i registri annuali delle ritenute (770 simulato)", "f24.adempimenti_lab",
+      [("Menu", "Libro paga → Laboratorio UniEmens e 770"), ("Periodo", "2026, Dicembre → Calcola riepiloghi"), ("Sezione 2", "leggi i registri e i mesi effettivamente elaborati"),
+       ("Verifica", "i conguagli e le note di credito possono ridurre il debito; confronta il riepilogo con CU e prima nota"),
+       ("Spiega", "perché le buste di settembre-dicembre non bastano a produrre una dichiarazione annuale completa")],
+      nota="Nessun modello 770 ufficiale e nessun invio. I progressivi importati e i versamenti effettivi richiedono controlli distinti.",
+      args={"anno": 2026, "mese": 12})
 passo("consegna", C6, "Hai finito: avvisa il docente", "cruscotto.esercitazioni",
       [("Menu", "Academy → Esercitazioni"), ("Cosa", "segna come svolta l'esercitazione e scrivi una nota: quale anomalia "
                                                     "ti ha sorpreso e quale laboratorio useresti in un vero ufficio paghe?")])

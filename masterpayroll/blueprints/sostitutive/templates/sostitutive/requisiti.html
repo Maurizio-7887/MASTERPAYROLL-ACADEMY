@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, cp %}
+{% block title %}Imposte sostitutive 2026{% endblock %}
+{% block controlpanel %}{{ cp([("Imposte sostitutive 2026", None)], "l10n_it") }}{% endblock %}
+{% block content %}
+<div class="o-sheet alone" style="max-width:980px">
+  <div class="alert alert-info"><b>Virgilio:</b> nel 2026 una parte della busta può pagare un'imposta fissa al posto dell'IRPEF.
+    <ul class="mb-1 mt-1"><li><b>5%</b> sull'aumento portato dal rinnovo del contratto, se il reddito 2025 non supera 33.000 €.</li>
+    <li><b>15%</b> sullo straordinario festivo o notturno, fino a 1.500 € l'anno, se il reddito 2025 non supera 40.000 €.</li></ul>
+    <b>Esempio:</b> aumento di 100 €. Togli i contributi (9,19 €) e restano 90,81 €. Il 5% è 4,54 €; con l'IRPEF al 23% sarebbero 20,89 €.</div>
+  <form method="get" class="mb-3"><label class="form-label" for="dip">Dipendente</label>
+    <select id="dip" name="dipendente" class="form-select" style="max-width:420px" onchange="this.form.submit()"><option value="">Scegli…</option>
+    {% for d in dipendenti %}<option value="{{ d.id }}" {{ 'selected' if e and e.id == d.id }}>{{ d.registration_number }} · {{ d.name }}</option>{% endfor %}</select>
+    <noscript><button class="btn btn-sm btn-primary mt-2">Apri</button></noscript></form>
+  {% if e %}
+  <h1 class="h5">{{ e.name }}: requisiti per il 2026</h1>
+  <form method="post">{{ csrf() }}<input type="hidden" name="employee_id" value="{{ e.id }}">
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label" for="red">Reddito di lavoro 2025</label><input id="red" name="reddito_precedente" class="form-control" inputmode="decimal" required value="{{ r.reddito_precedente|inval if r }}"><small>Dalla CU 2026, sommando tutti i datori di lavoro.</small></div>
+      <div class="col-md-4"><label class="form-label" for="inc">Aumento mensile del rinnovo</label><input id="inc" name="incremento" class="form-control" inputmode="decimal" value="{{ r.incremento|inval if r else 0 }}"><small>Aumento lordo del minimo a tempo pieno, da rinnovi firmati nel 2024-2026. È già dentro la paga base.</small></div>
+      <div class="col-md-4"><label class="form-label" for="gia">Importi già tassati al 15%</label><input id="gia" name="gia_agevolato_15" class="form-control" inputmode="decimal" value="{{ r.gia_agevolato_15|inval if r else 0 }}"><small>Nel 2026, da buste non presenti qui o da un altro datore.</small></div>
+    </div>
+    <label class="form-check mt-3"><input type="checkbox" class="form-check-input" name="rinuncia_5" {{ 'checked' if r and r.rinuncia_5 }}> Il lavoratore ha rinunciato per iscritto al 5%</label>
+    <label class="form-check"><input type="checkbox" class="form-check-input" name="rinuncia_15" {{ 'checked' if r and r.rinuncia_15 }}> Il lavoratore ha rinunciato per iscritto al 15%</label>
+    {% if not ws_altrui %}<div class="mt-3 d-flex gap-2 flex-wrap"><button class="btn btn-primary">Salva i requisiti</button>
+    {% if r %}<button class="btn btn-outline-secondary" name="action" value="elimina" formnovalidate>Togli i requisiti</button>{% endif %}</div>{% endif %}
+  </form>
+  <ul class="mt-3 mb-0">{% for nome, spetta, motivo in esito(r) %}<li><b>{{ nome }} {{ 'spetta' if spetta else 'non si applica' }}.</b> {{ motivo }}</li>{% endfor %}</ul>
+  {% if buste %}<h2 class="h6 mt-4">Buste 2026: i dati per fare il conto</h2>
+  <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Mese</th><th class="num">Straordinario festivo/notturno</th><th class="num">Contributi del dipendente</th><th class="num">Imposta 5%</th><th class="num">Imposta 15%</th></tr></thead><tbody>
+  {% for s in buste %}{% set prev = s.get_salary_line_total('INPS_DIP') + s.get_salary_line_total('INPS_AGG') %}<tr><td><a href="{{ url_for('buste_paga.payslip', slip_id=s.id) }}">{{ s.date_from.strftime('%m/%Y') }}{{ ' (tredicesima)' if s.struct and s.struct.code == 'IT13' }}</a></td>
+    <td class="num">{{ s.get_salary_line_total('STR50')|euro }}</td><td class="num">{{ '%.2f'|format(-prev / s.get_salary_line_total('IMP_PREV') * 100)|replace('.', ',') }}%</td>
+    <td class="num">{{ (-s.get_salary_line_total('SOST5'))|euro }}</td><td class="num">{{ (-s.get_salary_line_total('SOST15'))|euro }}</td></tr>{% endfor %}</tbody></table></div>
+  <p class="small text-muted">Imposta zero in una busta vuol dire che è stata calcolata con la tassazione ordinaria.</p>{% endif %}
+  {% endif %}
+  <h2 class="h6 mt-4">Situazione dei dipendenti</h2>
+  <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Dipendente</th><th>5%</th><th>15%</th></tr></thead><tbody>
+  {% for d in dipendenti %}{% set es = esito(registrati.get(d.id)) %}<tr><td><a href="{{ url_for('sostitutive.requisiti', dipendente=d.id) }}">{{ d.name }}</a></td>
+    {% for _, spetta, _m in es %}<td>{{ 'Sì' if spetta else ('No' if registrati.get(d.id) else 'Da verificare') }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  <p class="small text-muted mt-3 mb-0">Simulazione per imparare: legge 199/2025, art. 1, commi 7, 10 e 11; circolari dell'Agenzia delle Entrate 2/E e 3/E del 2026. Nel comparto turistico le regole del 15% sono diverse.</p>
+</div>
+{% endblock %}

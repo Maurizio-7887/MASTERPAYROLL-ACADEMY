@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="btn btn-primary mb-3" href="{{ url_for('assenze.verifica_p1') }}">Controlla esercizio P1</a>
+<h1>Fascicolo maternità e paternità obbligatoria</h1>
+<p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<p>Assenza {{ lv.id }} · {{ lv.date_from }} – {{ lv.date_to }}</p>
+<aside><h2>Virgilio – Il tuo maestro</h2>
+<p>1. Approva l'assenza a giornate intere. 2. Inserisci il primo giorno del mese. 3. Copia RMG, giorni, aliquota e integrazione dal fascicolo assegnato. 4. Indica se anticipa il datore. 5. Salva e ricalcola il cedolino. 6. Verifica il credito INPS: zero se pagamento diretto.</p>
+<p>Esempio di calcolo (parametri esclusivamente didattici): aprile, 15 giorni, RMG 80, aliquota 80%, integrazione 100%, mensile 2400: indennità 960, riduzione 1200, integrazione 240.</p></aside>
+<form method="post">
+<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+<label>Mese <input type="date" name="mese" required></label>
+<label>RMG <input name="rmg" type="number" step="0.0001" min="0.0001" required></label>
+<label>Giorni indennizzabili <input name="giorni_indennizzabili" type="number" min="1" max="31" required></label>
+<label>Aliquota % <input name="aliquota" type="number" step="0.01" min="0.01" max="100" required></label>
+<label>Integrazione % <input name="integrazione_pct" type="number" step="0.01" min="0" max="100" required></label>
+<label><input name="anticipato" type="checkbox" value="1"> Anticipo datore</label>
+<label>Fonte e anno dei parametri <input name="fonte_parametri" maxlength="500" required></label>
+<button type="submit">Salva fascicolo</button>
+</form>
+<h2>Pratiche registrate</h2>
+{% for p in pratiche %}<p>{{ p.mese }} · RMG {{ p.rmg }} · {{ p.giorni_indennizzabili }} giorni · {{ p.aliquota }}% · {{ p.fonte_parametri }}</p>{% endfor %}
+{% endblock %}
