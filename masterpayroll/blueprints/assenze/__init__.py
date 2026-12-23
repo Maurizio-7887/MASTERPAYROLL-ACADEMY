@@ -727,6 +727,8 @@ def competenze_p8():
                     dati.update(prevista=f_bool("prevista"),base=f_str("base"),mesi_utili=f_int("mesi_utili"),gia_liquidato=f_str("gia_liquidato"))
                 else:
                     dati.update(anno_competenza=f_int("anno_competenza"),anno_pagamento=mese.year if mese else 0,lordo=f_str("lordo"),regime=f_str("regime"))
+                if f_bool("calcola_azienda"):
+                    dati["azienda"]=dict(imponibile_precedente=f_str("imponibile_precedente"),massimale=f_str("massimale") or None,aliquota_ditta=f_str("aliquota_ditta"),fonte=f_str("fonte_azienda"))
                 salva(g.ws.id,f_id("employee_id"),f_str("riferimento"),tipo,mese,dati)
         except ValueError as exc:
             raise payroll.UserError(str(exc)) from exc
