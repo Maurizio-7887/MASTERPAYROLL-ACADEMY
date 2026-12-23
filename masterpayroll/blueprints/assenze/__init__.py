@@ -926,3 +926,27 @@ def riconcilia_cu():
     except ValueError as exc:
         raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/riconcilia_cu.html",p=p,sim=sim,anno=anno,ident=ident,giorni=giorni,determinato=request.args.get("determinato")=="1",employees=ws_query(Employee).order_by(Employee.last_name).all())
+
+
+@bp.route("/apertura-esercizio",methods=["GET","POST"])
+@handle_user_error
+def apertura_esercizio():
+    from flask import abort
+    from flask_login import current_user
+    from ...apertura_esercizio import prospetto,apri
+    from ...models import AperturaEsercizioLab
+    anno=request.args.get("anno",2028,type=int)
+    try:
+        if request.method=="POST":
+            if g.ws_altrui:
+                abort(403)
+            anno=f_int("anno")
+            apri(g.ws.id,anno,current_user.username)
+            db.session.commit()
+            return redirect(url_for("assenze.apertura_esercizio",anno=anno))
+        p=prospetto(g.ws.id,anno)
+    except ValueError as exc:
+        db.session.rollback()
+        raise payroll.UserError(str(exc)) from exc
+    r=AperturaEsercizioLab.query.filter_by(workspace_id=g.ws.id,anno=anno).first()
+    return render_template("assenze/apertura_esercizio.html",p=p,r=r,sola_lettura=g.ws_altrui)
