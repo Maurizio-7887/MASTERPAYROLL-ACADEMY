@@ -323,3 +323,56 @@ def verifica_p2():
     slips=ws_query(Payslip).filter_by(state="done",credit_note=False).all()
     return render_template("assenze/verifica_p2.html",mese=mese,report=report,slips=slips,
         tentativi=ws_query(TentativoP2).order_by(TentativoP2.id.desc()).all())
+
+
+@bp.route("/trattenute-terzi",methods=["GET","POST"])
+@handle_user_error
+def trattenute_terzi():
+    from flask import abort
+    from calendar import monthrange
+    from ...models import PraticaTerziLab,LimiteTerziLab,RataTerziLab
+    from ...permessi104 import numero,euro
+    from ...pratiche_terzi import residuo
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        emp=ws_get(Employee,f_id("employee_id"))
+        try:
+            fonte=f_str("fonte")
+            if not fonte or len(fonte)>500:
+                raise ValueError("Fonte didattica obbligatoria.")
+            if request.form.get("azione")=="limite":
+                mese=f_date("mese")
+                pct=numero(request.form.get("percentuale","").replace(",","."))
+                if not mese or mese.day!=1 or pct>100:
+                    raise ValueError("Mese o limite non valido.")
+                payroll.verifica_assenza_modificabile(g.ws.id,emp.id,mese,mese.replace(day=monthrange(mese.year,mese.month)[1]))
+                l=ws_query(LimiteTerziLab).filter_by(employee_id=emp.id,mese=mese).first()
+                if not l:
+                    l=LimiteTerziLab(workspace_id=g.ws.id,employee_id=emp.id,mese=mese)
+                    db.session.add(l)
+                l.percentuale,l.fonte=pct,fonte
+            elif request.form.get("azione")=="pratica":
+                tipo,creditore,rif=f_str("tipo"),f_str("creditore"),f_str("riferimento")
+                decorrenza=f_date("decorrenza")
+                debito,rata,pct=[numero(request.form.get(k,"").replace(",",".")) for k in ("debito","rata","limite_pct")]
+                priorita=numero(request.form.get("priorita",""))
+                if tipo not in ("cessione","delega","pignoramento") or not creditore or len(creditore)>160 or not rif or len(rif)>80 or not decorrenza or decorrenza.day!=1 or not 0<euro(debito)<=100000000 or not 0<euro(rata)<=100000000 or pct>100 or not 1<=priorita<=1000 or priorita!=int(priorita):
+                    raise ValueError("Dati pratica non validi; decorrenza al primo del mese.")
+                if ws_query(PraticaTerziLab).filter_by(employee_id=emp.id,riferimento=rif).first():
+                    raise ValueError("Riferimento già presente.")
+                from ...models import Payslip
+                if ws_query(Payslip).filter(Payslip.employee_id==emp.id,Payslip.state=="done",Payslip.date_to>=decorrenza).first():
+                    raise ValueError("Decorrenza incompatibile con cedolini già confermati.")
+                db.session.add(PraticaTerziLab(workspace_id=g.ws.id,employee_id=emp.id,tipo=tipo,creditore=creditore,riferimento=rif,decorrenza=decorrenza,debito=euro(debito),rata=euro(rata),limite_pct=pct,priorita=int(priorita),fonte=fonte))
+            else:
+                raise ValueError("Azione non valida.")
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        flash("Dati P4 salvati.","success")
+        return redirect(url_for("assenze.trattenute_terzi"))
+    pratiche=ws_query(PraticaTerziLab).order_by(PraticaTerziLab.employee_id,PraticaTerziLab.priorita).all()
+    return render_template("assenze/trattenute_terzi.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),pratiche=pratiche,
+        residui={p.id:residuo(p) for p in pratiche},limiti=ws_query(LimiteTerziLab).all(),rate=ws_query(RataTerziLab).order_by(RataTerziLab.mese.desc()).all())
