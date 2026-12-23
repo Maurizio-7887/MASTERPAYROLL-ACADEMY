@@ -632,3 +632,36 @@ def prospetto_p6():
     if not 2000<=anno<=2100 or not 1<=mese<=12:
         raise payroll.UserError("Periodo non valido.")
     return render_template("assenze/prospetto_p6.html",anno=anno,mese=mese,p=prospetto(g.ws.id,anno,mese))
+
+
+@bp.route("/autoliquidazione-inail",methods=["GET","POST"])
+@handle_user_error
+def autoliquidazione_inail():
+    import json
+    from flask import abort
+    from ...models import AutoliquidazioneInailLab
+    from ...servizio_inail import basi_annuali,salva,conferma
+    anno=request.args.get("anno",2027,type=int)
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        try:
+            if request.form.get("azione")=="salva":
+                anno=f_int("anno")
+                salva(g.ws.id,f_str("pat"),f_str("rischio"),anno=anno,fonte=f_str("fonte"),
+                      **{k:f_str(k) for k in ("retribuzioni","tasso","anticipo_precedente","base_previsionale","tasso_nuovo","accantonamenti")})
+            elif request.form.get("azione")=="conferma":
+                p=conferma(g.ws.id,f_id("ident"))
+                anno=p.anno
+            else:
+                raise ValueError("Azione non valida.")
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        return redirect(url_for("assenze.autoliquidazione_inail",anno=anno))
+    try:
+        basi=basi_annuali(g.ws.id,anno)
+    except ValueError as exc:
+        raise payroll.UserError(str(exc)) from exc
+    rows=ws_query(AutoliquidazioneInailLab).filter_by(anno=anno).all()
+    return render_template("assenze/autoliquidazione_inail.html",anno=anno,basi=basi,rows=rows,risultati={r.id:json.loads(r.risultato) for r in rows})
