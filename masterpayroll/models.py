@@ -1158,3 +1158,16 @@ class ComunicazioneUnilavLab(db.Model):
         db.UniqueConstraint("workspace_id","contract_id","impronta"))
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),ComunicazioneUnilavLab)
+
+
+class TentativoP5(db.Model):
+    __tablename__="tentativi_p5"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    contract_id=db.Column(db.Integer,db.ForeignKey("contracts.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),TentativoP5)
