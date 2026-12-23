@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Virgilio – Verifica P1</h1>
+<p>Calcola manualmente gli importi del fascicolo e confrontali con il cedolino confermato. Inserisci importi positivi, anche zero.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+<label>Cedolino <select name="cedolino_id" required>{% for s in slips %}<option value="{{ s.id }}">{{ s.name }} – {{ s.date_to }}</option>{% endfor %}</select></label>
+{% for campo in ["riduzione","integrazione","anticipo_inps","pagamento_diretto"] %}
+<label>{{ campo|replace("_"," ") }} <input name="{{ campo }}" required inputmode="decimal"></label>
+{% endfor %}<button type="submit">Controlla esercizio</button></form>
+{% for t in tentativi %}<h3>{{ t.created_at }} – {{ t.punti }}/100</h3>
+{% for e in t.esiti|fromjson %}<p>{{ e.campo }}: risposta {{ e.risposta }}, atteso {{ e.atteso }}, cedolino {{ e.effettivo }} – {{ e.punti }}/25</p>{% endfor %}
+{% endfor %}
+{% endblock %}
