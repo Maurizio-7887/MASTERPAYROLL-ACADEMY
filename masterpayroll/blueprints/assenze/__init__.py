@@ -602,3 +602,33 @@ def assistenza_730():
     rows=ws_query(Conguaglio730Lab).order_by(Conguaglio730Lab.mese).all()
     return render_template("assenze/assistenza730.html",employees=ws_query(Employee).all(),
         pratiche=ws_query(Pratica730Lab).all(),rows=rows,risultati={r.id:json.loads(r.risultato) for r in rows})
+
+
+@bp.route("/assistenza-730/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p6():
+    import json
+    from flask import abort
+    from ...models import Pratica730Lab,TentativoP6
+    from ...correttore_p6 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        p=ws_get(Pratica730Lab,f_id("pratica_id"))
+        e=valuta(p,request.form)
+        db.session.add(TentativoP6(workspace_id=g.ws.id,pratica_id=p.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        flash("Verifica P6: %s/100"%e["punti"],"success")
+        return redirect(url_for("assenze.verifica_p6"))
+    return render_template("assenze/verifica_p6.html",pratiche=ws_query(Pratica730Lab).all(),tentativi=ws_query(TentativoP6).order_by(TentativoP6.id.desc()).all())
+
+@bp.route("/assistenza-730/prospetto")
+@handle_user_error
+def prospetto_p6():
+    from ...prospetti730 import prospetto
+    anno=request.args.get("anno",2027,type=int)
+    mese=request.args.get("mese",7,type=int)
+    if not 2000<=anno<=2100 or not 1<=mese<=12:
+        raise payroll.UserError("Periodo non valido.")
+    return render_template("assenze/prospetto_p6.html",anno=anno,mese=mese,p=prospetto(g.ws.id,anno,mese))
