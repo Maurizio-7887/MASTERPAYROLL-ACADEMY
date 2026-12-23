@@ -589,6 +589,8 @@ def compute_sheet(slip, author=""):
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
+        from .integrazione_p8 import proteggi as proteggi_p8
+        proteggi_p8(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
@@ -616,6 +618,8 @@ def compute_sheet(slip, author=""):
         slip.line_ids.append(pl)
     from .pratiche_terzi import applica_cedolino
     try:
+        from .integrazione_p8 import applica as applica_p8
+        applica_p8(slip)
         applica_cedolino(slip)
         from .integrazione730 import applica
         applica(slip)
@@ -633,6 +637,8 @@ def action_payslip_draft(slip, author=""):
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
+        from .integrazione_p8 import proteggi as proteggi_p8
+        proteggi_p8(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
@@ -678,6 +684,8 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
     try:
         from .integrazione730 import verifica
         verifica(slip)
+        from .integrazione_p8 import verifica as verifica_p8
+        verifica_p8(slip)
         conferma_cedolino(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
@@ -691,6 +699,8 @@ def action_payslip_cancel(slip, author=""):
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
+        from .integrazione_p8 import proteggi as proteggi_p8
+        proteggi_p8(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
@@ -743,6 +753,8 @@ def refund_sheet(slip, author=""):
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
+        from .integrazione_p8 import proteggi as proteggi_p8
+        proteggi_p8(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     from .pratiche_terzi import prepara_storno, registra_storno
