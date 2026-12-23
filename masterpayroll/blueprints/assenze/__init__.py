@@ -888,3 +888,13 @@ def chiusure_annuali():
     if not 2000<=anno<=2100:
         raise payroll.UserError("Anno non valido.")
     return render_template("assenze/chiusure_annuali.html",p=verifica(g.ws.id,anno),rows=ChiusuraAnnualeLab.query.filter_by(workspace_id=g.ws.id,anno=anno).order_by(ChiusuraAnnualeLab.id.desc()).all(),sola_lettura=g.ws_altrui)
+
+
+@bp.route("/progressivi-integrati")
+@handle_user_error
+def progressivi_integrati():
+    from ...progressivi_integrati import prospetto
+    anno=request.args.get("anno",2027,type=int)
+    if not 2000<=anno<=2100:
+        raise payroll.UserError("Anno non valido.")
+    return render_template("assenze/progressivi_integrati.html",p=prospetto(g.ws.id,anno))
