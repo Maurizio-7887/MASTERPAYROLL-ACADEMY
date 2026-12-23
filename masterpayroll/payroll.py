@@ -576,6 +576,11 @@ def buste_in_conflitto(slip, soli_confermati=False):
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
     blocca_workspace(slip.workspace_id)
+    from .pratiche_terzi import proteggi_rate
+    try:
+        proteggi_rate(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     if slip.id and not db.session.is_modified(slip):
         db.session.refresh(slip)
     verifica_lotto_aperto(slip)
@@ -594,6 +599,11 @@ def compute_sheet(slip, author=""):
         pl.amount = round(vals["amount"], 2)
         pl.compute_total()
         slip.line_ids.append(pl)
+    from .pratiche_terzi import applica_cedolino
+    try:
+        applica_cedolino(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     slip.state = "verify"
     slip.compute_date = date.today()
     db.session.flush()
@@ -603,6 +613,11 @@ def compute_sheet(slip, author=""):
 
 def action_payslip_draft(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .pratiche_terzi import proteggi_rate
+    try:
+        proteggi_rate(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     if slip.id and not db.session.is_modified(slip):
         db.session.refresh(slip)
     verifica_lotto_aperto(slip)
@@ -637,6 +652,11 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
                 raise UserError("Pratica indennità modificata: ricalcola il cedolino prima di confermarlo.")
     if not slip.line_ids:
         raise UserError("Calcola il cedolino prima di confermarlo: non contiene righe.")
+    from .pratiche_terzi import conferma_cedolino
+    try:
+        conferma_cedolino(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     old = snapshot(slip)
     slip.state = "done"
     track_payslip(slip, old, author)
@@ -644,6 +664,11 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
 
 def action_payslip_cancel(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .pratiche_terzi import proteggi_rate
+    try:
+        proteggi_rate(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     if slip.id and not db.session.is_modified(slip):
         db.session.refresh(slip)
     verifica_lotto_aperto(slip)
@@ -686,6 +711,11 @@ def copy_payslip(slip, **default):
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
     blocca_workspace(slip.workspace_id)
+    from .pratiche_terzi import proteggi_rate
+    try:
+        proteggi_rate(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     db.session.flush()
     db.session.refresh(slip)
     if slip.state != "done" or slip.credit_note:
