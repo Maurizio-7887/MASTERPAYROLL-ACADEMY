@@ -565,3 +565,40 @@ def verifica_p5():
         flash("Verifica P5: %s/100"%e["punti"],"success")
         return redirect(url_for("assenze.verifica_p5"))
     return render_template("assenze/verifica_p5.html",contratti=ws_query(Contract).all(),tentativi=ws_query(TentativoP5).order_by(TentativoP5.id.desc()).all())
+
+
+@bp.route("/assistenza-730",methods=["GET","POST"])
+@handle_user_error
+def assistenza_730():
+    import json
+    from flask import abort
+    from ...models import Pratica730Lab,Conguaglio730Lab,Payslip
+    from ...pratiche730 import crea,calcola
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        try:
+            if request.form.get("azione")=="crea":
+                emp=ws_get(Employee,f_id("employee_id"))
+                primo=f_date("primo_mese")
+                if ws_query(Payslip).filter(Payslip.employee_id==emp.id,Payslip.state=="done",Payslip.date_to>=primo).first():
+                    raise ValueError("Esistono cedolini confermati nel periodo: pratica non inseribile.")
+                crea(g.ws.id,emp.id,f_int("anno"),f_str("riferimento"),primo,f_date("mese_acconto"),
+                     f_str("credito"),f_str("debito"),f_str("acconto"),f_int("numero_rate"),f_str("fonte"))
+            elif request.form.get("azione")=="calcola":
+                p=ws_get(Pratica730Lab,f_id("pratica_id"))
+                mese=f_date("mese")
+                if ws_query(Payslip).filter(Payslip.employee_id==p.employee_id,Payslip.state=="done",Payslip.date_from<=mese,Payslip.date_to>=mese).first():
+                    raise ValueError("Cedolino già confermato.")
+                calcola(g.ws.id,p.id,mese,f_str("capienza_netto"),f_str("capienza_rimborso"),f_str("interessi"))
+            else:
+                raise ValueError("Azione non valida.")
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        flash("Assistenza fiscale didattica registrata.","success")
+        return redirect(url_for("assenze.assistenza_730"))
+    rows=ws_query(Conguaglio730Lab).order_by(Conguaglio730Lab.mese).all()
+    return render_template("assenze/assistenza730.html",employees=ws_query(Employee).all(),
+        pratiche=ws_query(Pratica730Lab).all(),rows=rows,risultati={r.id:json.loads(r.risultato) for r in rows})
