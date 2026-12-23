@@ -26,6 +26,7 @@ def mensile(ws,anno,mese):
         confronta("INPS crediti: prima nota / F24",-pn.get("inps_ind",0),reg("inps","credito")),
         confronta("UniEmens didattico / F24 INPS netto",dip+azienda-anticipi,reg("inps","debito")-reg("inps","credito")),
         confronta("Erario: ritenute prima nota / F24",pn.get("debito_erario",0),reg("erario","debito")),
+        confronta("Erario: crediti prima nota / F24",-pn.get("crediti_erario",0),reg("erario","credito")),
     ]
     extra=[l.code for s in slips for l in s.line_ids if l.code and l.code.startswith(("P6_","P8_"))]
     return dict(anno=anno,mese=mese,righe=righe,cedolini=len(slips),imponibile=voce("IMP_PREV"),dip=dip,azienda=azienda,anticipi=anticipi,extra_da_validare=sorted(set(extra)),idoneo=bool(slips) and all(r["quadrato"] for r in righe) and not extra,avviso="SIMULAZIONE DIDATTICA - NON INVIARE. Differenze da analizzare; codici e tracciati ufficiali non certificati.")
