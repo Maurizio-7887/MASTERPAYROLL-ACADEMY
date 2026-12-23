@@ -1233,3 +1233,16 @@ class AutoliquidazioneInailLab(db.Model):
     __table_args__=(db.UniqueConstraint("workspace_id","anno","pat","rischio"),db.CheckConstraint("stato IN ('bozza','confermata')"))
 
 WORKSPACE_MODELS.insert(0,AutoliquidazioneInailLab)
+
+
+class PagamentoInailLab(db.Model):
+    __tablename__="pagamenti_inail_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    autoliquidazione_id=db.Column(db.Integer,db.ForeignKey("autoliquidazioni_inail_lab.id",ondelete="RESTRICT"),nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    data=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","autoliquidazione_id","riferimento"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,PagamentoInailLab)
