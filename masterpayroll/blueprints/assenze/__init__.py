@@ -545,3 +545,23 @@ def ricevuta_unilav(ident):
     if not c.ricevuta:
         abort(404)
     return render_template("assenze/ricevuta_unilav.html",c=c,dati=json.loads(c.dati),ricevuta=json.loads(c.ricevuta))
+
+
+@bp.route("/unilav/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p5():
+    import json
+    from flask import abort
+    from ...models import Contract,TentativoP5
+    from ...correttore_p5 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        c=ws_get(Contract,f_id("contract_id"))
+        e=valuta(g.ws.id,c.id,request.form)
+        db.session.add(TentativoP5(workspace_id=g.ws.id,contract_id=c.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        flash("Verifica P5: %s/100"%e["punti"],"success")
+        return redirect(url_for("assenze.verifica_p5"))
+    return render_template("assenze/verifica_p5.html",contratti=ws_query(Contract).all(),tentativi=ws_query(TentativoP5).order_by(TentativoP5.id.desc()).all())
