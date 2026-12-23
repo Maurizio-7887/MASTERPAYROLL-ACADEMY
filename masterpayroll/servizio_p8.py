@@ -8,7 +8,14 @@ def calcola(tipo,dati,mese):
     if not isinstance(mese,date) or mese.day!=1:
         raise ValueError("Indicare il primo giorno del mese di pagamento.")
     if tipo=="quattordicesima":
-        return quattordicesima(**dati)
+        d=dict(dati)
+        contributi=d.pop("contributi",None)
+        aliquota=d.pop("aliquota",None)
+        r=quattordicesima(**d)
+        if contributi is None or aliquota is None:
+            raise ValueError("Indicare contributi e aliquota didattica della quattordicesima.")
+        fiscale=arretrati(anno_competenza=mese.year,anno_pagamento=mese.year,lordo=r["residuo"],contributi=contributi,aliquota=aliquota,regime="ordinario",fonte=d["fonte"])
+        return dict(r,**fiscale)
     if tipo=="arretrati":
         if dati.get("anno_pagamento")!=mese.year:
             raise ValueError("Anno di pagamento non coerente.")
