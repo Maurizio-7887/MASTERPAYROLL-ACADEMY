@@ -1325,3 +1325,16 @@ class RettificaP8Lab(db.Model):
     created_at=db.Column(db.DateTime,default=now)
 
 WORKSPACE_MODELS.insert(0,RettificaP8Lab)
+
+
+class LiquidazioneP8Lab(db.Model):
+    __tablename__="liquidazioni_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    storno_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"))
+    snapshot=db.Column(db.Text,nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","competenza_id"),)
+
+WORKSPACE_MODELS.insert(0,LiquidazioneP8Lab)
