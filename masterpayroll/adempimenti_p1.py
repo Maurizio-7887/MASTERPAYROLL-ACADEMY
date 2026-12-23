@@ -31,3 +31,18 @@ def riepilogo_recuperi(workspace_id, anno, mese):
     return dict(anno=anno, mese=mese, righe=righe, recupero=totale,
                 codice_uniemens="DA VERIFICARE", codice_f24="DA VERIFICARE",
                 avviso="SIMULAZIONE DIDATTICA - NON INVIARE")
+
+
+def prospetti_didattici(workspace_id, anno, mese):
+    r = riepilogo_recuperi(workspace_id, anno, mese)
+    per_dipendente = {}
+    for x in r["righe"]:
+        d = per_dipendente.setdefault(x["dipendente_id"],
+            dict(anticipo=Decimal("0"), diretto=Decimal("0"), integrazione=Decimal("0")))
+        for k in d:
+            d[k] += x[k]
+    return dict(avviso=r["avviso"], anno=anno, mese=mese,
+        f24=dict(sezione="INPS", recupero=r["recupero"], causale="DA VERIFICARE"),
+        cu=[dict(dipendente_id=k, **v, annotazione="Riconciliazione mensile, non CU annuale")
+            for k,v in sorted(per_dipendente.items())],
+        uniemens=[dict(**x, causale="DA VERIFICARE") for x in r["righe"]])
