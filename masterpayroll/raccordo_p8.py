@@ -37,9 +37,15 @@ def raccordo(slips):
             if (l,c,i)!=tuple(cent(p[k]) for k in ("lordo","contributi","imposta")):
                 anomalie.append("Cedolino %s: importi P8 difformi."%s.id)
                 continue
+            azienda=cent(p.get("azienda",{}).get("contributi_ditta",0))
+            if g.get("DITTA",0)!=azienda:
+                anomalie.append("Cedolino %s: contributi aziendali difformi."%s.id)
+                continue
             v=ripartisci(l,c,i,p["regime"])
+            v["contributi_ditta"]=azienda
+            v["costo_incrementale"]=l+azienda
             sg=-1 if s.credit_note else 1
             righe.append(dict(cedolino=s.id,employee_id=s.employee_id,pratica=ident,regime=p["regime"],**{k:sg*x for k,x in v.items()}))
-    campi=ripartisci(0,0,0,"ordinario")
+    campi=dict(ripartisci(0,0,0,"ordinario"),contributi_ditta=0,costo_incrementale=0)
     return dict(righe=righe,totali={k:sum((r[k] for r in righe),Decimal(0)) for k in campi},anomalie=anomalie,
         avviso="SIMULAZIONE DIDATTICA - NON INVIARE. Imponibile previdenziale lordo assunto nel caso didattico; contributi azienda, massimali, competenza contributiva e codici ufficiali DA VERIFICARE.")
