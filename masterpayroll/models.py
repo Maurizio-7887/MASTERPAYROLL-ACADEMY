@@ -1276,3 +1276,16 @@ class CompetenzaP8Lab(db.Model):
     __table_args__=(db.UniqueConstraint("workspace_id","employee_id","riferimento"),db.CheckConstraint("tipo IN ('quattordicesima','arretrati')"),db.CheckConstraint("stato IN ('bozza','confermata')"))
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),CompetenzaP8Lab)
+
+
+class TentativoP8(db.Model):
+    __tablename__="tentativi_p8"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP8)
