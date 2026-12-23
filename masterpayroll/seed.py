@@ -19,6 +19,7 @@ from .models import (WORKSPACE_MODELS, ContributionRegister, Contract, Employee,
                      RuleInput, SalaryRule, SalaryRuleCategory, ScaglioneIrpef, Workspace, db, now)
 
 PARAMETRI = [
+    ("AUDIT_P3", "Versione laboratorio CIG P3", 1.0, ""),
     ("AUDIT_P2", "Versione laboratorio permessi P2", 1.0, ""),
     ("AUDIT_P1", "Versione laboratorio genitorialità P1", 1.0, ""),
     ("AUDIT_2026_V4", "Versione imposte sostitutive 2026", 1.0, ""),
@@ -246,6 +247,12 @@ REGOLE = [
       register="INPS - indennità anticipate (recupero)", condition_select=PY, condition_python="result = payroll.p2_inps > 0", amount_select="code", amount_python_compute="result = payroll.p2_inps"),
     R(code="P2_DIRETTO", name="P2: indennità diretta (fuori dal netto)", sequence=56, category=None, struct=["IT_ORD"],
       condition_select=PY, condition_python="result = payroll.p2_diretto > 0", amount_select="code", amount_python_compute="result = payroll.p2_diretto"),
+    R(code="P3_RID", name="P3: riduzione retribuzione CIG", sequence=57, category="ASS", struct=["IT_ORD"],
+      condition_select=PY, condition_python="result = payroll.p3_rid > 0", amount_select="code", amount_python_compute="result = -payroll.p3_rid"),
+    R(code="P3_INPS", name="P3: integrazione anticipata", sequence=58, category="INPS_IND", struct=["IT_ORD"],
+      register="INPS - indennità anticipate (recupero)", condition_select=PY, condition_python="result = payroll.p3_inps > 0", amount_select="code", amount_python_compute="result = payroll.p3_inps"),
+    R(code="P3_DIRETTO", name="P3: integrazione diretta (fuori dal netto)", sequence=59, category=None, struct=["IT_ORD"],
+      condition_select=PY, condition_python="result = payroll.p3_diretto > 0", amount_select="code", amount_python_compute="result = payroll.p3_diretto"),
     R(code="IMP_PREV", name="Imponibile previdenziale", sequence=110, category="IMP", struct=["IT_ORD", "IT13", "IT_CESS"],
       appears_on_payslip=False, amount_select="code", amount_python_compute="result = arrotonda(GROSS, 0)",
       note="L'imponibile contributivo si arrotonda all'unità di euro."),
