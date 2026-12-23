@@ -1088,3 +1088,16 @@ class TentativoP4(db.Model):
     __table_args__=(db.CheckConstraint("punti >= 0 AND punti <= 100"),)
 
 WORKSPACE_MODELS.insert(0,TentativoP4)
+
+
+class StornoRataTerziLab(db.Model):
+    __tablename__="storni_rate_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    rata_id=db.Column(db.Integer,db.ForeignKey("rate_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    storno_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="RESTRICT"),nullable=False)
+    motivo=db.Column(db.String(500),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","rata_id"),)
+
+WORKSPACE_MODELS.insert(0,StornoRataTerziLab)
