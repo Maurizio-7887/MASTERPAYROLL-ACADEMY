@@ -54,6 +54,9 @@ def riapri(ws,ident,autore,motivo):
     r=ChiusuraAnnualeLab.query.filter_by(workspace_id=ws,id=ident,riaperta_il=None).first()
     if not r or len(motivo.strip())<10:
         raise ValueError("Chiusura non disponibile o motivazione insufficiente.")
+    from .models import AperturaEsercizioLab
+    if AperturaEsercizioLab.query.filter_by(workspace_id=ws,chiusura_id=r.id).first():
+        raise ValueError('Esercizio successivo già aperto: rettifica controllata non ancora disponibile.')
     r.riaperta_il=now()
     r.riaperta_da=str(autore)[:120]
     r.motivo=motivo.strip()[:1000]
