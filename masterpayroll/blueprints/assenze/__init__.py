@@ -838,3 +838,26 @@ def controllo_mensile():
     if not 2000<=anno<=2100 or not 1<=mese<=12:
         raise payroll.UserError("Periodo non valido.")
     return render_template("assenze/controllo_mensile.html",p=controllo(g.ws.id,anno,mese))
+
+
+@bp.route("/chiusure-mensili",methods=["GET","POST"])
+@handle_user_error
+def chiusure_mensili():
+    from flask import abort,session
+    from ...chiusura_mensile import chiudi,riapri
+    from ...models import ChiusuraMensileLab
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        autore="Workspace "+str(g.ws.id)+" / utente "+str(session.get("user_id",""))
+        try:
+            if request.form.get("azione")=="riapri":
+                riapri(g.ws.id,f_id("ident"),autore,f_str("motivo"))
+            else:
+                chiudi(g.ws.id,f_int("anno"),f_int("mese"),autore)
+        except ValueError as exc:
+            db.session.rollback()
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        return redirect(url_for("assenze.chiusure_mensili"))
+    return render_template("assenze/chiusure_mensili.html",rows=ChiusuraMensileLab.query.filter_by(workspace_id=g.ws.id).order_by(ChiusuraMensileLab.mese.desc(),ChiusuraMensileLab.id.desc()).all(),sola_lettura=g.ws_altrui)
