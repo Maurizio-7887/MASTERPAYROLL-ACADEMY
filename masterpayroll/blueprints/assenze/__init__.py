@@ -252,3 +252,42 @@ def verifica_p1():
     slips = ws_query(Payslip).filter_by(state="done", credit_note=False).all()
     tentativi = ws_query(TentativoP1).order_by(TentativoP1.id.desc()).all()
     return render_template("assenze/verifica_p1.html", slips=slips, tentativi=tentativi)
+
+
+@bp.route("/permessi104", methods=["GET","POST"])
+@handle_user_error
+def permessi104():
+    from ...models import Autorizzazione104Lab
+    from ...permessi104 import numero,calcola_permesso
+    from calendar import monthrange
+    from flask import abort
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        emp=ws_get(Employee,f_id("employee_id"))
+        mese=f_date("mese")
+        if not mese or mese.day!=1:
+            raise payroll.UserError("Indicare il primo giorno del mese.")
+        payroll.verifica_assenza_modificabile(g.ws.id,emp.id,mese,mese.replace(day=monthrange(mese.year,mese.month)[1]))
+        try:
+            dati={k:numero(request.form.get(k,"").replace(",",".")) for k in ("limite","ore_giornata","retribuzione_oraria","aliquota")}
+            dati.update(modalita=request.form.get("modalita"),anticipato=request.form.get("pagamento")=="anticipo",fonte=f_str("fonte"))
+            if request.form.get("pagamento") not in ("anticipo","diretto") or len(dati["fonte"])>500:
+                raise ValueError("Pagamento o fonte non validi.")
+            if dati["limite"]>744 or dati["ore_giornata"]>24 or dati["retribuzione_oraria"]>10000:
+                raise ValueError("Parametri fuori limite.")
+            calcola_permesso(richiesto=dati["limite"],fruito=0,**dati)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        a=ws_query(Autorizzazione104Lab).filter_by(employee_id=emp.id,mese=mese).first()
+        if a is None:
+            a=Autorizzazione104Lab(workspace_id=g.ws.id,employee_id=emp.id,mese=mese)
+            db.session.add(a)
+        for k,v in dati.items():
+            setattr(a,k,v)
+        db.session.commit()
+        flash("Fascicolo P2 salvato. Registra le assenze L104 e ricalcola il cedolino.","success")
+        return redirect(url_for("assenze.permessi104"))
+    return render_template("assenze/permessi104.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),
+        pratiche=ws_query(Autorizzazione104Lab).order_by(Autorizzazione104Lab.mese.desc()).all())
