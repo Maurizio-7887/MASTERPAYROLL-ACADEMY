@@ -764,3 +764,16 @@ def verifica_p8():
         db.session.commit()
         return redirect(url_for("assenze.verifica_p8"))
     return render_template("assenze/verifica_p8.html",slips=ws_query(Payslip).filter_by(state="done",credit_note=False).all(),tentativi=ws_query(TentativoP8).order_by(TentativoP8.id.desc()).all())
+
+
+@bp.route("/competenze-p8/ratei",methods=["GET","POST"])
+@handle_user_error
+def ratei_p8():
+    from ...ratei_p8 import da_contratti
+    risultato=None
+    if request.method=="POST":
+        try:
+            risultato=da_contratti(g.ws.id,f_id("employee_id"),f_date("inizio"),f_date("fine"),f_int("soglia"),f_str("fonte"))
+        except (ValueError,AttributeError) as exc:
+            raise payroll.UserError(str(exc)) from exc
+    return render_template("assenze/ratei_p8.html",risultato=risultato,employees=ws_query(Employee).order_by(Employee.last_name).all())
