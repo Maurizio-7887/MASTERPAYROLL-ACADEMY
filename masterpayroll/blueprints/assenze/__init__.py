@@ -702,3 +702,43 @@ def verifica_p7():
         db.session.commit()
         return redirect(url_for("assenze.verifica_p7"))
     return render_template("assenze/verifica_p7.html",pratiche=ws_query(AutoliquidazioneInailLab).all(),tentativi=ws_query(TentativoP7).order_by(TentativoP7.id.desc()).all())
+
+
+@bp.route("/competenze-p8",methods=["GET","POST"])
+@handle_user_error
+def competenze_p8():
+    import json
+    from flask import abort
+    from ...models import CompetenzaP8Lab
+    from ...servizio_p8 import salva,conferma
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        try:
+            if request.form.get("azione")=="conferma":
+                conferma(g.ws.id,f_id("ident"))
+            else:
+                tipo=f_str("tipo")
+                mese=f_date("mese")
+                dati=dict(fonte=f_str("fonte"),contributi=f_str("contributi"),aliquota=f_str("aliquota"))
+                if tipo=="quattordicesima":
+                    dati.update(prevista=f_bool("prevista"),base=f_str("base"),mesi_utili=f_int("mesi_utili"),gia_liquidato=f_str("gia_liquidato"))
+                else:
+                    dati.update(anno_competenza=f_int("anno_competenza"),anno_pagamento=mese.year if mese else 0,lordo=f_str("lordo"),regime=f_str("regime"))
+                salva(g.ws.id,f_id("employee_id"),f_str("riferimento"),tipo,mese,dati)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        return redirect(url_for("assenze.competenze_p8"))
+    rows=ws_query(CompetenzaP8Lab).all()
+    return render_template("assenze/competenze_p8.html",rows=rows,risultati={p.id:json.loads(p.risultato) for p in rows},employees=ws_query(Employee).order_by(Employee.last_name).all())
+
+@bp.route("/competenze-p8/prospetto")
+@handle_user_error
+def prospetto_p8():
+    from ...prospetti_p8 import prospetto
+    anno=request.args.get("anno",2027,type=int)
+    mese=request.args.get("mese",7,type=int)
+    if not 2000<=anno<=2100 or not 1<=mese<=12:
+        raise payroll.UserError("Periodo non valido.")
+    return render_template("assenze/prospetto_p8.html",p=prospetto(g.ws.id,anno,mese),anno=anno,mese=mese)
