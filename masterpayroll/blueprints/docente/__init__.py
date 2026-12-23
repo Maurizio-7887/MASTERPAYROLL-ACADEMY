@@ -278,3 +278,15 @@ def esercitazioni():
     for s in EsercitazioneSvolta.query:
         consegne[s.esercitazione_id] += 1
     return render_template("docente/docente_esercitazioni.html", elenco=elenco, consegne=consegne)
+
+
+@bp.route("/allievo/<int:user_id>/p1")
+@docente_required
+def monitor_p1(user_id):
+    from ...models import TentativoP1
+    u = db.session.get(User,user_id)
+    if not u or u.is_docente:
+        abort(404)
+    tentativi = TentativoP1.query.filter_by(workspace_id=u.workspace.id).order_by(TentativoP1.id.desc()).all() if u.workspace else []
+    return render_template("docente/p1.html",u=u,tentativi=tentativi,
+                           migliore=max((t.punti for t in tentativi),default=0))
