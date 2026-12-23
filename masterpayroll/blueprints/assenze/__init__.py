@@ -710,13 +710,15 @@ def competenze_p8():
     import json
     from flask import abort
     from ...models import CompetenzaP8Lab
-    from ...servizio_p8 import salva,conferma
+    from ...servizio_p8 import salva,conferma,riapri
     if request.method=="POST":
         if g.ws_altrui:
             abort(403)
         try:
             if request.form.get("azione")=="conferma":
                 conferma(g.ws.id,f_id("ident"))
+            elif request.form.get("azione")=="riapri":
+                riapri(g.ws.id,f_id("ident"),f_str("motivo"))
             else:
                 tipo=f_str("tipo")
                 mese=f_date("mese")
