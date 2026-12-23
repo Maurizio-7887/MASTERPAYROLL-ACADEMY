@@ -172,8 +172,9 @@ def dati_cu(employee, anno, ws_id):
         tot["ADD"] += p.addizionali
         tot["CUNEO"] += p.cuneo_indennita
         tot["mesi_prec"] += p.mesi
-    for s in Payslip.query.filter(Payslip.workspace_id == ws_id, Payslip.employee_id == employee.id,
-                                  Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2):
+    slips=Payslip.query.filter(Payslip.workspace_id == ws_id, Payslip.employee_id == employee.id,
+                                  Payslip.state == "done", Payslip.date_from >= d1, Payslip.date_to <= d2).all()
+    for s in slips:
         sg = -1 if s.credit_note else 1
         for ln in s.line_ids:
             v = sg * ln.total
@@ -207,6 +208,11 @@ def dati_cu(employee, anno, ws_id):
                 tot[ln.code] += v
             elif ln.code == "MAL_INPS":
                 tot["MAL_INPS"] += v
+    from .raccordo_p8 import raccordo
+    p8=raccordo(slips)
+    for k,v in p8["totali"].items():
+        tot["P8_"+k.upper()]=float(v)
+    tot["P8_ANOMALIE"]=len(p8["anomalie"])
     return {k: round(v, 2) for k, v in tot.items()}
 
 
