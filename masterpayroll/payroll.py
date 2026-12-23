@@ -711,22 +711,23 @@ def copy_payslip(slip, **default):
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
     blocca_workspace(slip.workspace_id)
-    from .pratiche_terzi import proteggi_rate
-    try:
-        proteggi_rate(slip)
-    except ValueError as exc:
-        raise UserError(str(exc)) from exc
+    from .pratiche_terzi import prepara_storno, registra_storno
     db.session.flush()
     db.session.refresh(slip)
     if slip.state != "done" or slip.credit_note:
         raise UserError("Puoi stornare soltanto una busta originale confermata.")
     if slip.refunded and slip.refunded.state != "cancel":
         raise UserError("Esiste già uno storno per questa busta.")
+    try:
+        rate_p4 = prepara_storno(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     refund = copy_payslip(slip, credit_note=True, name=f"Storno: {slip.name}")
     refund.number = slip_workspace(slip).next_slip_number()
     log_message(slip.workspace_id, "hr.payslip", refund.id, body=f"Creata come storno di {slip.number}",
                 author=author)
     action_payslip_done(refund, author, without_compute_sheet=True)
+    registra_storno(slip, refund, rate_p4)
     slip.refunded = refund
     slip.refunded_id = refund.id
     log_message(slip.workspace_id, "hr.payslip", slip.id, body=f"Stornata con {refund.number}", author=author)
