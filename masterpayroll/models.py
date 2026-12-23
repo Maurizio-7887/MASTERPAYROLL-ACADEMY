@@ -1217,3 +1217,19 @@ class TentativoP6(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(0,TentativoP6)
+
+
+class AutoliquidazioneInailLab(db.Model):
+    __tablename__="autoliquidazioni_inail_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    anno=db.Column(db.Integer,nullable=False)
+    pat=db.Column(db.String(40),nullable=False)
+    rischio=db.Column(db.String(100),nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    stato=db.Column(db.String(12),nullable=False,default="bozza")
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","anno","pat","rischio"),db.CheckConstraint("stato IN ('bozza','confermata')"))
+
+WORKSPACE_MODELS.insert(0,AutoliquidazioneInailLab)
