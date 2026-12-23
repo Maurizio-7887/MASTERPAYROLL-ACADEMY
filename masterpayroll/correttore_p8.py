@@ -12,12 +12,12 @@ def valuta(s,risposte):
     a=[x for x in p if x.tipo=="arretrati" and x.riferimento=="ARR-LAB"]
     ok=s.state=="done" and not s.credit_note and s.date_from.isoformat()=="2027-07-01" and len(q)==len(a)==1 and len(p)==2 and att==eff
     def netto(rows):
-        return sum((v for k,v in eff.items() if any(k.endswith("_"+str(x.id)) for x in rows)),Decimal(0))
+        return sum((v for k,v in eff.items() if not k.startswith("P8_DITTA_") and any(k.endswith("_"+str(x.id)) for x in rows)),Decimal(0))
     lordo=sum((v for k,v in eff.items() if k.startswith("P8_LORDO_")),Decimal(0))
     giornale=prima_nota([s])
     quadrato=round(sum(r["dare"]-r["avere"] for r in giornale),2)==0
     esiti=[]
-    for k,val,atteso,evidenza in [("lordo",lordo,2500,ok),("netto_q14",netto(q),Decimal("1039.50"),ok),("netto_arretrati",netto(a),693,ok),("netto_totale",sum(eff.values()),Decimal("1732.50"),ok and quadrato)]:
+    for k,val,atteso,evidenza in [("lordo",lordo,2500,ok),("netto_q14",netto(q),Decimal("1039.50"),ok),("netto_arretrati",netto(a),693,ok),("netto_totale",sum(v for k,v in eff.items() if not k.startswith("P8_DITTA_")),Decimal("1732.50"),ok and quadrato)]:
         risposta=str(risposte.get(k,""))[:80]
         try:
             corretto=denaro(risposta.replace(",","."))==atteso
