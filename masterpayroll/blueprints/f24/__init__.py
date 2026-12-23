@@ -127,6 +127,9 @@ def adempimenti_lab():
     inail = sum(val for rid,val in movimenti.items() if regs[rid].f24_sezione == "inail")
     inail_base = sum((-1 if s.credit_note else 1)*s.get_salary_line_total("IMP_PREV") for s in annuali
                      if s.contract and s.contract.contract_type != "apprendistato")
+    from ...raccordo_p8 import raccordo
+    p8_mese=raccordo(mensili)
+    p8_anno=raccordo(annuali)
     if request.args.get("formato") == "zip":
         def csv_bytes(headers, rows):
             out = io.StringIO()
@@ -154,6 +157,10 @@ def adempimenti_lab():
             z.writestr("06_LUL_RIGHE_CEDOLINI_LAB.csv", csv_bytes(["matricola","cedolino","dal","al","segno","codice_voce","descrizione","totale"],
                      ([s.employee.registration_number,s.number,s.date_from,s.date_to,-1 if s.credit_note else 1,ln.code,ln.name,
                        round(ln.total*(-1 if s.credit_note else 1),2)] for s in mensili for ln in s.line_ids)))
+            campi_p8=("cedolino","employee_id","pratica","regime","imponibile_previdenziale","contributi_dipendente","imponibile_ordinario","imponibile_separato","ritenute_ordinarie","ritenute_separate","netto")
+            for periodo,p8 in (("mensile",p8_mese),("annuale",p8_anno)):
+                z.writestr("07_P8_"+periodo+"_DATI_LAB.csv",csv_bytes(campi_p8,([r[k] for k in campi_p8] for r in p8["righe"])))
+                z.writestr("P8_"+periodo+"_AVVISI.txt",p8["avviso"]+"\n"+"\n".join(p8["anomalie"]))
             z.writestr("LEGGIMI.txt", f"SIMULAZIONE DIDATTICA - NON INVIARE. Anno {anno}, mese {mese}. Mesi con cedolini: {mesi_presenti}. "
                        f"Saldo F24 teorico: {f24_saldo:.2f}. Non contiene quietanze o pagamenti reali, dichiarazioni ufficiali o controlli ministeriali. "
                        "CU include i progressivi disponibili e le voci P6 separatamente; P8 richiede raccordo fiscale e previdenziale da verificare. 770 e INAIL includono solo cedolini confermati. LUL: righe di busta, non libro unico ufficiale. "
@@ -178,4 +185,4 @@ def adempimenti_lab():
             esito = "Inserisci un importo numerico."
     return render_template("f24/adempimenti_lab.html", f24_saldo=f24_saldo, esito=esito, inail=inail, inail_base=inail_base, cu=cu,
                            anno=anno, mese=mese, elenco=elenco, tot=tot,
-                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali)
+                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali,p8_mese=p8_mese,p8_anno=p8_anno)
