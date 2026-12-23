@@ -27,7 +27,9 @@ def verifica(ws,employee_id,anno):
         avvisi.append("Competenze P8 da raccordare agli imponibili ufficiali.")
     if not slips and not prec:
         avvisi.append("Nessun dato annuale disponibile.")
-    return dict(nome=e.name,anno=anno,righe=righe,mesi=mesi,avvisi=avvisi,imponibile=campi[0][1],ritenute=campi[3][1],conguaglio=-voce("CONG_IRPEF"),idoneo=all(r["quadrato"] for r in righe) and not avvisi)
+    imponibile_integrato=campi[0][1]+cent(cu.get("P8_IMPONIBILE_ORDINARIO",0))
+    ritenute_integrate=campi[3][1]+cent(cu.get("P8_RITENUTE_ORDINARIE",0))
+    return dict(imponibile_integrato=imponibile_integrato,ritenute_integrate=ritenute_integrate,imponibile_separato=cent(cu.get("P8_IMPONIBILE_SEPARATO",0)),ritenute_separate=cent(cu.get("P8_RITENUTE_SEPARATE",0)),nome=e.name,anno=anno,righe=righe,mesi=mesi,avvisi=avvisi,imponibile=campi[0][1],ritenute=campi[3][1],conguaglio=-voce("CONG_IRPEF"),idoneo=all(r["quadrato"] for r in righe) and not avvisi)
 
 def simulazione_conguaglio(imponibile,ritenute,giorni,determinato=False):
     if type(giorni) is not int or not 1<=giorni<=365 or cent(imponibile)<0 or cent(ritenute)<0:
