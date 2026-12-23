@@ -62,3 +62,19 @@ def conferma(ws,ident):
         from .registro_ratei_p8 import riserva
         riserva(ws,p.id)
     return p
+
+
+def riapri(ws,ident,motivo):
+    from .models import UtilizzoRateoP8Lab
+    blocca_workspace(ws)
+    p=CompetenzaP8Lab.query.filter_by(workspace_id=ws,id=ident,stato="confermata").first()
+    if not p or not motivo.strip():
+        raise ValueError("Competenza o motivazione non valida.")
+    if Payslip.query.filter(Payslip.workspace_id==ws,Payslip.employee_id==p.employee_id,Payslip.state.in_(("done","verify")),Payslip.date_from<=p.mese_pagamento,Payslip.date_to>=p.mese_pagamento).first():
+        raise ValueError("Cedolino elaborato: rettifica dedicata necessaria.")
+    from .models import RettificaP8Lab
+    db.session.add(RettificaP8Lab(workspace_id=ws,competenza_id=p.id,motivo=motivo[:500],snapshot=serializza(dict(dati=json.loads(p.dati),risultato=json.loads(p.risultato)))))
+    UtilizzoRateoP8Lab.query.filter_by(workspace_id=ws,competenza_id=p.id).delete()
+    p.stato="bozza"
+    db.session.flush()
+    return p
