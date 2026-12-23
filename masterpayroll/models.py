@@ -1259,3 +1259,20 @@ class TentativoP7(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(0,TentativoP7)
+
+
+class CompetenzaP8Lab(db.Model):
+    __tablename__="competenze_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    tipo=db.Column(db.String(20),nullable=False)
+    mese_pagamento=db.Column(db.Date,nullable=False)
+    dati=db.Column(db.Text,nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    stato=db.Column(db.String(15),nullable=False,default="bozza")
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","riferimento"),db.CheckConstraint("tipo IN ('quattordicesima','arretrati')"),db.CheckConstraint("stato IN ('bozza','confermata')"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),CompetenzaP8Lab)
