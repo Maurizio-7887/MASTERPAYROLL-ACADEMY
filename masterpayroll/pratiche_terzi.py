@@ -16,7 +16,7 @@ def piano(slip,netto):
         return piano_trattenute(netto,[],0)
     dati=[]
     for p in pratiche:
-        rate=RataTerziLab.query.filter_by(workspace_id=slip.workspace_id,pratica_id=p.id).all()
+        rate=rate_attive(slip.workspace_id,p.id)
         if any(r.mese>=mese and r.cedolino_id!=slip.id for r in rate):
             raise ValueError("Rate successive o concorrenti: elaborare in ordine cronologico.")
         saldo=p.debito-sum((r.importo for r in rate if r.cedolino_id!=slip.id),Decimal(0))
@@ -84,7 +84,7 @@ def conferma_cedolino(slip):
         return
     trattenute=[l for l in slip.line_ids if l.code and l.code.startswith("P4_")]
     totale=-sum((Decimal(str(l.total)) for l in trattenute),Decimal(0))
-    netto=Decimal(str(slip.get_salary_line_total("NET")))+totale
+    netto=Decimal(str(slip.get_salary_line_total("NET")))+totale-sum((Decimal(str(l.total)) for l in slip.line_ids if l.code and l.code.startswith("P6_")),Decimal(0))
     p=piano(slip,max(Decimal(0),netto))
     attese={"P4_"+r["tipo"].upper()+"_"+str(r["id"]):r["trattenuta"] for r in p["righe"] if r["trattenuta"]}
     effettive={l.code:-Decimal(str(l.total)) for l in trattenute}
