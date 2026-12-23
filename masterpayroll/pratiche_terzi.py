@@ -1,10 +1,10 @@
 from decimal import Decimal
 from calendar import monthrange
-from .models import PraticaTerziLab,LimiteTerziLab,RataTerziLab,db
+from .models import PraticaTerziLab,LimiteTerziLab,RataTerziLab,StornoRataTerziLab,db
 from .trattenute_terzi import piano_trattenute
 
 def residuo(p):
-    rate=RataTerziLab.query.filter_by(workspace_id=p.workspace_id,pratica_id=p.id).all()
+    rate=rate_attive(p.workspace_id,p.id)
     return p.debito-sum((r.importo for r in rate),Decimal(0))
 
 def piano(slip,netto):
@@ -91,3 +91,29 @@ def conferma_cedolino(slip):
     if len(effettive)!=len(trattenute) or attese!=effettive:
         raise ValueError("Dettaglio P4 modificato: ricalcolare il cedolino.")
     registra(slip,max(Decimal(0),netto),totale)
+
+
+def rate_attive(workspace_id,pratica_id):
+    annullate=db.session.query(StornoRataTerziLab.rata_id).filter_by(workspace_id=workspace_id)
+    return RataTerziLab.query.filter_by(workspace_id=workspace_id,pratica_id=pratica_id).filter(~RataTerziLab.id.in_(annullate)).all()
+
+def prepara_storno(slip):
+    from .models import VersamentoTerziLab,Contabilizzazione
+    rate=RataTerziLab.query.filter_by(workspace_id=slip.workspace_id,cedolino_id=slip.id).all()
+    if not rate:
+        return []
+    if Contabilizzazione.query.filter_by(workspace_id=slip.workspace_id,anno=slip.date_to.year,mese=slip.date_to.month).first():
+        raise ValueError("Prima nota già registrata: necessaria rettifica contabile manuale.")
+    for r in rate:
+        if StornoRataTerziLab.query.filter_by(workspace_id=slip.workspace_id,rata_id=r.id).first():
+            raise ValueError("Rata già stornata.")
+        if VersamentoTerziLab.query.filter_by(workspace_id=slip.workspace_id,rata_id=r.id).first():
+            raise ValueError("Rata già versata: necessaria riconciliazione manuale.")
+        if any(x.mese>r.mese for x in rate_attive(slip.workspace_id,r.pratica_id)):
+            raise ValueError("Esistono rate successive: stornare prima le più recenti.")
+    return rate
+
+def registra_storno(slip,refund,rate):
+    for r in rate:
+        db.session.add(StornoRataTerziLab(workspace_id=slip.workspace_id,rata_id=r.id,storno_id=refund.id,motivo="Storno integrale del cedolino "+str(slip.number)))
+    db.session.flush()
