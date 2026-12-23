@@ -58,4 +58,7 @@ def conferma(ws,ident):
         raise ValueError("Calcolo non coerente.")
     p.stato="confermata"
     db.session.flush()
+    if p.tipo=="quattordicesima":
+        from .registro_ratei_p8 import riserva
+        riserva(ws,p.id)
     return p
