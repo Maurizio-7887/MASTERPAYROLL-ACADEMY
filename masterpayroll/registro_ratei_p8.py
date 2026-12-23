@@ -26,7 +26,8 @@ def saldo(ws,employee_id,fino=None):
         q=q.filter(RateoP8Lab.mese<=fino)
     righe=[]
     for r in q.order_by(RateoP8Lab.mese).all():
-        usati=sum((u.importo for u in UtilizzoRateoP8Lab.query.filter_by(workspace_id=ws,rateo_id=r.id)),Decimal(0))
+        from .models import LiquidazioneP8Lab
+        usati=sum((u.importo for u in UtilizzoRateoP8Lab.query.filter_by(workspace_id=ws,rateo_id=r.id) if not LiquidazioneP8Lab.query.filter(LiquidazioneP8Lab.workspace_id==ws,LiquidazioneP8Lab.competenza_id==u.competenza_id,LiquidazioneP8Lab.storno_id.isnot(None)).first()),Decimal(0))
         righe.append(dict(id=r.id,mese=r.mese,maturato=r.importo,utilizzato=usati,residuo=r.importo-usati))
     return dict(righe=righe,**{k:sum((r[k] for r in righe),Decimal(0)) for k in ("maturato","utilizzato","residuo")})
 
