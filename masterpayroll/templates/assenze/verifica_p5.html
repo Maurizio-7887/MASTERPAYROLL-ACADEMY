@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Verifica P5 — UniLav</h1><p>Virgilio: recupera i protocolli delle comunicazioni accettate, la nuova scadenza e l'identificativo della rettifica accettata o comunicazione annullata con ricevuta. Usa una comunicazione distinta per la prova di annullamento, così assunzione e proroga rimangono valide.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label>Contratto<select name="contract_id" required>{% for c in contratti %}<option value="{{c.id}}">{{c.id}} — {{c.name}}</option>{% endfor %}</select></label>
+{% for k,t in [('assunzione','Protocollo assunzione'),('proroga','Protocollo proroga'),('nuova_fine','Nuova fine AAAA-MM-GG'),('rettifica_annullamento','ID rettifica o annullamento')] %}<label>{{t}}<input name="{{k}}" required></label>{% endfor %}<button>Controlla</button></form>
+{% for t in tentativi %}<h3>{{t.created_at}} — {{t.punti}}/100</h3><table class="table">{% for e in t.esiti|fromjson %}<tr><td>{{e.campo}}</td><td>{{e.risposta}}</td><td>{{e.atteso}}</td><td>{{e.effettivo}}</td><td>{{e.punti}}</td></tr>{% endfor %}</table>{% endfor %}{% endblock %}
