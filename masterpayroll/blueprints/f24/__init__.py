@@ -157,7 +157,7 @@ def adempimenti_lab():
             z.writestr("06_LUL_RIGHE_CEDOLINI_LAB.csv", csv_bytes(["matricola","cedolino","dal","al","segno","codice_voce","descrizione","totale"],
                      ([s.employee.registration_number,s.number,s.date_from,s.date_to,-1 if s.credit_note else 1,ln.code,ln.name,
                        round(ln.total*(-1 if s.credit_note else 1),2)] for s in mensili for ln in s.line_ids)))
-            campi_p8=("cedolino","employee_id","pratica","regime","imponibile_previdenziale","contributi_dipendente","imponibile_ordinario","imponibile_separato","ritenute_ordinarie","ritenute_separate","netto")
+            campi_p8=("cedolino","employee_id","pratica","regime","imponibile_previdenziale","contributi_dipendente","imponibile_ordinario","imponibile_separato","ritenute_ordinarie","ritenute_separate","netto","contributi_ditta","costo_incrementale")
             for periodo,p8 in (("mensile",p8_mese),("annuale",p8_anno)):
                 z.writestr("07_P8_"+periodo+"_DATI_LAB.csv",csv_bytes(campi_p8,([r[k] for k in campi_p8] for r in p8["righe"])))
                 z.writestr("P8_"+periodo+"_AVVISI.txt",p8["avviso"]+"\n"+"\n".join(p8["anomalie"]))
