@@ -135,6 +135,12 @@ def adempimenti_lab():
     p8_mese=raccordo(mensili)
     p8_anno=raccordo(annuali)
     p8t=p8_mese["totali"]
+    integrati={eid:dict(r) for eid,r in righe.items()}
+    for r in p8_mese["righe"]:
+        dest=integrati[r["employee_id"]]
+        for k,p in (("imponibile","imponibile_previdenziale"),("dip","contributi_dipendente"),("azienda","contributi_ditta")):
+            dest[k]=round(dest[k]+float(r[p]),2)
+    elenco_integrato=sorted(integrati.values(),key=lambda r:(r["matricola"],r["nome"]))
     tot_integrato=dict(tot)
     for k,p in (("imponibile","imponibile_previdenziale"),("dip","contributi_dipendente"),("azienda","contributi_ditta")):
         tot_integrato[k]=round(tot[k]+float(p8t[p]),2)
@@ -155,6 +161,7 @@ def adempimenti_lab():
         with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
             fields = ("matricola", "nome", "imponibile", "dip", "azienda", "anticipi")
             z.writestr("01_uniemens_DATI_LAB.csv", csv_bytes(fields, ([r[k] for k in fields] for r in elenco)))
+            z.writestr("01_uniemens_INTEGRATO_LAB.csv",csv_bytes(fields,([r[k] for k in fields] for r in elenco_integrato)))
             z.writestr("02_F24_DATI_LAB.csv", csv_bytes(["sezione","registro","codice","tipo","movimento"],
                      ([r.f24_sezione,r.name,r.f24_codice,r.f24_tipo,v] for r,v in f24_righe)))
             campi_cu = ("IMP_FISC","IRPEF","IMP_PREV","INPS","ADD_REG","ADD_COM","ADD","TRATT_INT","CUNEO","TFR","RIT_TFR","IMP_SOST5","SOST5","IMP_SOST15","SOST15","P6_RIMB","P6_DEB","P6_ACC","P6_INT")
@@ -195,4 +202,4 @@ def adempimenti_lab():
             esito = "Inserisci un importo numerico."
     return render_template("f24/adempimenti_lab.html", f24_saldo=f24_saldo, esito=esito, inail=inail, inail_base=inail_base, cu=cu,
                            anno=anno, mese=mese, elenco=elenco, tot=tot,
-                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali,p8_mese=p8_mese,p8_anno=p8_anno,tot_integrato=tot_integrato,f24_integrato=f24_integrato)
+                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali,p8_mese=p8_mese,p8_anno=p8_anno,tot_integrato=tot_integrato,f24_integrato=f24_integrato,elenco_integrato=elenco_integrato)
