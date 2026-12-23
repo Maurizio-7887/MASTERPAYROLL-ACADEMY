@@ -394,3 +394,28 @@ def contabilita_p4():
         flash("Versamento P4 registrato.","success")
         return redirect(url_for("assenze.contabilita_p4"))
     return render_template("assenze/contabilita_p4.html",report=riconcilia(g.ws.id))
+
+
+@bp.route("/trattenute-terzi/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p4():
+    import json
+    from flask import abort
+    from ...models import Payslip,RataTerziLab,TentativoP4
+    from ...correttore_p4 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        s=ws_get(Payslip,f_id("cedolino_id"))
+        try:
+            e=valuta(s,request.form)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.add(TentativoP4(workspace_id=g.ws.id,cedolino_id=s.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        flash("Verifica P4: %s/100"%e["punti"],"success")
+        return redirect(url_for("assenze.verifica_p4"))
+    ids={r.cedolino_id for r in ws_query(RataTerziLab).all()}
+    slips=ws_query(Payslip).filter(Payslip.id.in_(ids),Payslip.state=="done",Payslip.credit_note.is_(False)).all()
+    return render_template("assenze/verifica_p4.html",slips=slips,tentativi=ws_query(TentativoP4).order_by(TentativoP4.id.desc()).all())
