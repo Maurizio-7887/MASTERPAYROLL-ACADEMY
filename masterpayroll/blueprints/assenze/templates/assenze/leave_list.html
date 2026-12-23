@@ -3,6 +3,7 @@
 {% block title %}Assenze{% endblock %}
 {% block controlpanel %}{% call cp([("Assenze", None)], "hr.leave") %}<a href="{{ url_for('assenze.leave') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuovo</a>{% endcall %}{% endblock %}
 {% block content %}
+<a class="btn btn-outline-primary mb-3" href="{{ url_for('assenze.verifica_p1') }}">Verifica laboratorio P1</a>
 {% set labels = {'draft':'Bozza','confirm':'Da approvare','validate':'Approvata','refuse':'Rifiutata'} %}
 <form class="o-filters d-flex gap-2 align-items-center mb-2">
   <div class="btn-group btn-group-sm">
