@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Monitor P5 — {{u.display_name}}</h1><p>Tentativi: {{tentativi|length}} — Migliore: {{migliore}}/100</p>
+<h2>Comunicazioni effettive</h2><table class="table"><tr><th>ID</th><th>Contratto</th><th>Evento</th><th>Decorrenza</th><th>Stato</th><th>Precedente</th><th>Motivo</th></tr>{% for c in comunicazioni %}<tr><td>{{c.id}}</td><td>{{c.contract_id}}</td><td>{{c.evento}}</td><td>{{c.decorrenza}}</td><td>{{c.stato}}</td><td>{{c.precedente_id or '—'}}</td><td>{{c.motivo_annullamento or '—'}}</td></tr>{% endfor %}</table>
+<h2>Storico verifiche</h2>{% for t in tentativi %}<h3>{{t.created_at}} — {{t.punti}}/100 — Contratto {{t.contract_id}}</h3><table class="table"><tr><th>Indicatore</th><th>Risposta</th><th>Atteso</th><th>Effettivo</th><th>Punti</th></tr>{% for e in t.esiti|fromjson %}<tr><td>{{e.campo}}</td><td>{{e.risposta}}</td><td>{{e.atteso}}</td><td>{{e.effettivo}}</td><td>{{e.punti}}</td></tr>{% endfor %}</table>{% endfor %}
+{% endblock %}
