@@ -47,3 +47,47 @@ def registra(slip,netto,atteso):
             residuo_finale=r["residuo_finale"],creditore=r["creditore"]))
     db.session.flush()
     return p
+
+
+def proteggi_rate(slip):
+    if slip.id and RataTerziLab.query.filter_by(workspace_id=slip.workspace_id,cedolino_id=slip.id).first():
+        raise ValueError("Cedolino con rate P4 registrate: rettifica controllata necessaria; operazione bloccata.")
+
+def applica_cedolino(slip):
+    from .models import PayslipLine
+    if not slip.struct or slip.struct.code!="IT_ORD" or slip.credit_note:
+        return
+    netti=[l for l in slip.line_ids if l.code=="NET"]
+    if not netti:
+        return
+    netto=sum(l.total for l in netti)
+    p=piano(slip,max(0,netto))
+    if not p["righe"]:
+        return
+    if len(netti)!=1:
+        raise ValueError("P4 richiede una sola riga NET.")
+    n=netti[0]
+    for r in p["righe"]:
+        if r["trattenuta"]:
+            l=PayslipLine(employee_id=slip.employee_id,contract_id=n.contract_id,
+                code="P4_"+r["tipo"].upper()+"_"+str(r["id"]),name="P4: "+r["creditore"],
+                sequence=499,quantity=1,rate=100,amount=-float(r["trattenuta"]),appears_on_payslip=True)
+            l.compute_total()
+            slip.line_ids.append(l)
+    n.amount=float(Decimal(str(netto))-p["totale"])
+    n.quantity=1
+    n.rate=100
+    n.compute_total()
+
+def conferma_cedolino(slip):
+    if not slip.struct or slip.struct.code!="IT_ORD" or slip.credit_note:
+        return
+    trattenute=[l for l in slip.line_ids if l.code and l.code.startswith("P4_")]
+    totale=-sum((Decimal(str(l.total)) for l in trattenute),Decimal(0))
+    netto=Decimal(str(slip.get_salary_line_total("NET")))+totale
+    p=piano(slip,max(Decimal(0),netto))
+    attese={"P4_"+r["tipo"].upper()+"_"+str(r["id"]):r["trattenuta"] for r in p["righe"] if r["trattenuta"]}
+    effettive={l.code:-Decimal(str(l.total)) for l in trattenute}
+    if len(effettive)!=len(trattenute) or attese!=effettive:
+        raise ValueError("Dettaglio P4 modificato: ricalcolare il cedolino.")
+    registra(slip,max(Decimal(0),netto),totale)
