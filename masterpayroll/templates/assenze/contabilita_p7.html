@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block content %}
+<h1>P7 — Contabilità e F24 simulato</h1><p>{{p.avviso}}</p><p>PAT {{p.pratica.pat}} — Anno {{p.pratica.anno}}</p><p>Debito {{p.risultato.debito}} — Pagato {{p.pagato}} — Residuo {{p.residuo}} — Credito {{p.credito}}</p>
+<h2>Virgilio</h2><p>Controlla lo scostamento degli accantonamenti e la rata anticipata. Registra un versamento didattico di 3450 euro per lo scenario LAB-001 e verifica residuo zero.</p>
+{% if p.residuo>0 %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label>Riferimento F24 simulato<input name="riferimento" required maxlength="100"></label><label>Data<input type="date" name="data" required></label><label>Importo<input name="importo" type="number" min=".01" max="{{p.residuo}}" step=".01" required></label><button>Registra versamento</button></form>{% endif %}
+<h2>Libro giornale incrementale</h2><table class="table"><tr><th>Conto</th><th>Dare</th><th>Avere</th></tr>{% for r in p.righe %}<tr><td>{{r.conto}}</td><td>{{r.dare}}</td><td>{{r.avere}}</td></tr>{% endfor %}<tr><th>Totale</th><th>{{p.dare}}</th><th>{{p.avere}}</th></tr></table>
+<h2>Versamenti</h2>{% for x in p.pagamenti %}<p>{{x.data}} — {{x.riferimento}} — {{x.importo}}</p>{% endfor %}<button onclick="window.print()">Stampa prospetto didattico</button>{% endblock %}
