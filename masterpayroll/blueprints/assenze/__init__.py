@@ -683,3 +683,22 @@ def contabilita_p7(ident):
     except ValueError as exc:
         raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/contabilita_p7.html",p=p)
+
+
+@bp.route("/autoliquidazione-inail/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p7():
+    import json
+    from flask import abort
+    from ...models import AutoliquidazioneInailLab,TentativoP7
+    from ...correttore_p7 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        p=ws_get(AutoliquidazioneInailLab,f_id("ident"))
+        e=valuta(p,request.form)
+        db.session.add(TentativoP7(workspace_id=g.ws.id,autoliquidazione_id=p.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        return redirect(url_for("assenze.verifica_p7"))
+    return render_template("assenze/verifica_p7.html",pratiche=ws_query(AutoliquidazioneInailLab).all(),tentativi=ws_query(TentativoP7).order_by(TentativoP7.id.desc()).all())
