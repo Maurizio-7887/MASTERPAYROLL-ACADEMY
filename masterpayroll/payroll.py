@@ -330,6 +330,7 @@ def get_payroll_dict(slip, contracts):
             raise UserError("Controlla le aliquote dell'apprendistato in Impostazioni / Tabelle.")
         res["reddito_ordinario_annuo"] = round(contract.retribuzione_mensile * 12 * (1 - aliq / 100), 2)
         res.update(inf_rid=0., inf_ditta=0., inf_inail=0., cong_rid=0., cong_ditta=0., cong_inps=0., tfr_assenze=0.)
+        res.update(p3_rid=0., p3_inps=0., p3_diretto=0.)
         res.update(p2_rid=0., p2_inps=0., p2_diretto=0.)
         res.update(p1_rid=0., p1_ditta=0., p1_inps=0., p1_diretto=0., p1_recupero=0.)
         if slip.struct and slip.struct.code == "IT_ORD" and not slip.credit_note:
@@ -349,6 +350,15 @@ def get_payroll_dict(slip, contracts):
                 raise UserError(str(exc)) from exc
             for chiave,campo in (("p2_rid","riduzione"),("p2_inps","anticipo_inps"),("p2_diretto","pagamento_diretto")):
                 res[chiave]=float(sum(x[campo] for x in p2))
+            from .cassa_integrazione import pratica_periodo
+            try:
+                p3 = pratica_periodo(slip.employee, contract, slip.date_from, slip.date_to)
+                if p3:
+                    if len(contracts)!=1 or p1 or p2:
+                        raise ValueError("P3: contratti multipli o altre indennità nello stesso mese richiedono verifica manuale.")
+                    res.update(p3_rid=float(p3["retribuzione_persa"]),p3_inps=float(p3["anticipo"]),p3_diretto=float(p3["diretto"]))
+            except ValueError as exc:
+                raise UserError(str(exc)) from exc
             res.update(pratiche_periodo(slip.employee, contract, slip.date_from, slip.date_to))
         # malattia: giorni dell'evento per fascia e indennità a carico INPS anticipata in busta
         from .hr_service import malattia_periodo
@@ -647,7 +657,7 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
                                ("INF_INAIL", "inf_inail", 1), ("CONG_RID", "cong_rid", -1),
                                ("CONG_DITTA", "cong_ditta", 1), ("CONG_INPS", "cong_inps", 1),
                                ("P1_RID", "p1_rid", -1), ("P1_DITTA", "p1_ditta", 1),
-                               ("P1_INPS", "p1_inps", 1), ("P1_DIRETTO", "p1_diretto", 1), ("P2_RID","p2_rid",-1), ("P2_INPS","p2_inps",1), ("P2_DIRETTO","p2_diretto",1)):
+                               ("P1_INPS", "p1_inps", 1), ("P1_DIRETTO", "p1_diretto", 1), ("P2_RID","p2_rid",-1), ("P2_INPS","p2_inps",1), ("P2_DIRETTO","p2_diretto",1), ("P3_RID","p3_rid",-1), ("P3_INPS","p3_inps",1), ("P3_DIRETTO","p3_diretto",1)):
             if abs(slip.get_salary_line_total(code) - segno*d.get(k, 0.)) > 0.011:
                 raise UserError("Pratica indennità modificata: ricalcola il cedolino prima di confermarlo.")
     if not slip.line_ids:
