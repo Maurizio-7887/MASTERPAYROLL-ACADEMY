@@ -978,3 +978,24 @@ class TentativoP1(db.Model):
     __table_args__ = (db.CheckConstraint("punti >= 0 AND punti <= 100"),)
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Payslip), TentativoP1)
+
+
+class Autorizzazione104Lab(db.Model):
+    __tablename__ = "autorizzazioni_104_lab"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    modalita = db.Column(db.String(10), nullable=False)
+    limite = db.Column(db.Numeric(8,2), nullable=False)
+    ore_giornata = db.Column(db.Numeric(5,2), nullable=False)
+    retribuzione_oraria = db.Column(db.Numeric(12,4), nullable=False)
+    aliquota = db.Column(db.Numeric(5,2), nullable=False)
+    anticipato = db.Column(db.Boolean, nullable=False)
+    fonte = db.Column(db.String(500), nullable=False)
+    __table_args__ = (db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("modalita IN ('giorni','ore')"),
+        db.CheckConstraint("limite > 0 AND ore_giornata > 0 AND retribuzione_oraria > 0"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee), Autorizzazione104Lab)
