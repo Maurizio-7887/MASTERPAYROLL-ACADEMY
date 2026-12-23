@@ -33,6 +33,9 @@ def riapri(ws,ident,autore,motivo):
     r=ChiusuraMensileLab.query.filter_by(workspace_id=ws,id=ident).first()
     if not r or r.riaperta_il or len(motivo.strip())<10:
         raise ValueError("Chiusura non disponibile o motivazione troppo breve.")
+    from .chiusura_annuale import attiva as annuale_attiva
+    if annuale_attiva(ws,r.mese.year):
+        raise ValueError("Riaprire prima la chiusura annuale.")
     r.riaperta_il=now()
     r.riaperta_da=str(autore)[:120]
     r.motivo=motivo.strip()[:1000]
