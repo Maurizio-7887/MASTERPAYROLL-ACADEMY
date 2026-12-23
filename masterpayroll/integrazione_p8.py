@@ -68,6 +68,8 @@ def registra_liquidazioni(slip):
         return
     att=voci(slip)
     ids={int(k.rsplit("_",1)[1]) for k in att}
+    if not ids:
+        return
     for ident in ids:
         p=CompetenzaP8Lab.query.filter_by(workspace_id=slip.workspace_id,id=ident,employee_id=slip.employee_id).one()
         old=LiquidazioneP8Lab.query.filter_by(workspace_id=slip.workspace_id,competenza_id=ident).first()
