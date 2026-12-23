@@ -665,3 +665,21 @@ def autoliquidazione_inail():
         raise payroll.UserError(str(exc)) from exc
     rows=ws_query(AutoliquidazioneInailLab).filter_by(anno=anno).all()
     return render_template("assenze/autoliquidazione_inail.html",anno=anno,basi=basi,rows=rows,risultati={r.id:json.loads(r.risultato) for r in rows})
+
+
+@bp.route("/autoliquidazione-inail/<int:ident>/contabilita",methods=["GET","POST"])
+@handle_user_error
+def contabilita_p7(ident):
+    from flask import abort
+    from ...contabilita_p7 import prospetto,versa
+    try:
+        if request.method=="POST":
+            if g.ws_altrui:
+                abort(403)
+            versa(g.ws.id,ident,f_str("riferimento"),f_date("data"),f_str("importo"))
+            db.session.commit()
+            return redirect(url_for("assenze.contabilita_p7",ident=ident))
+        p=prospetto(g.ws.id,ident)
+    except ValueError as exc:
+        raise payroll.UserError(str(exc)) from exc
+    return render_template("assenze/contabilita_p7.html",p=p)
