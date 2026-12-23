@@ -11,6 +11,7 @@
 {% endcall %}
 {% endblock %}
 {% block content %}
+<section class="card card-body mb-3"><h2 class="h5">F24 integrato P8 — simulazione didattica</h2><p>Incremento INPS: {{ '%.2f'|format(p8_inps) }} € · Incremento Erario: {{ '%.2f'|format(p8_erario) }} €</p><p><strong>Saldo integrato: {{ '%.2f'|format(saldo_integrato) }} €</strong></p>{% for a in p8.anomalie %}<p class="text-danger">{{a}}</p>{% endfor %}<p>Codici ufficiali da verificare. Non inviare.</p></section>
 <p class="small text-muted"><strong>Simulazione didattica, non modello ufficiale.</strong> Totali delle righe delle buste <strong>completate</strong> del mese, raggruppati per <a href="{{ url_for('registri.registers') }}">registro contributi</a>. La sezione F24 di ogni registro si imposta nella sua scheda. Scadenza: <strong>{{ scadenza|data }}</strong> (16 del mese successivo; se festivo, primo giorno lavorativo).</p>
 <p><a class="btn btn-sm btn-outline-primary" href="{{ url_for('f24.adempimenti_lab', anno=anno, mese=mese) }}">Laboratorio UniEmens e 770</a> <span class="text-muted small">Le rettifiche mantengono il segno; importi negativi indicano movimenti in riduzione, da verificare.</span></p>
 {% if not slips %}<div class="o-sheet alone text-muted">Nessuna busta completata in questo mese.</div>{% else %}
