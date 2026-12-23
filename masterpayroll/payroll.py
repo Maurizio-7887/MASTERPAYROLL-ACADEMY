@@ -586,6 +586,11 @@ def buste_in_conflitto(slip, soli_confermati=False):
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
@@ -634,6 +639,11 @@ def compute_sheet(slip, author=""):
 
 def action_payslip_draft(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
@@ -656,6 +666,11 @@ def action_payslip_draft(slip, author=""):
 
 def action_payslip_done(slip, author="", without_compute_sheet=False):
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     if slip.id and not db.session.is_modified(slip):
         db.session.refresh(slip)
     verifica_lotto_aperto(slip)
@@ -698,6 +713,11 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
 
 def action_payslip_cancel(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
@@ -752,6 +772,11 @@ def copy_payslip(slip, **default):
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
@@ -785,6 +810,11 @@ def refund_sheet(slip, author=""):
 
 def check_unlink(slip):
     blocca_workspace(slip.workspace_id)
+    from .chiusura_mensile import verifica_aperto
+    try:
+        verifica_aperto(slip.workspace_id,slip.date_from,slip.date_to)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     if slip.id and not db.session.is_modified(slip):
         db.session.refresh(slip)
     verifica_lotto_aperto(slip)
