@@ -477,3 +477,27 @@ def adempimenti_p3():
     except ValueError as exc:
         raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/adempimenti_p3.html",mese=mese,report=report)
+
+
+@bp.route("/cassa-integrazione/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p3():
+    import json
+    from flask import abort
+    from ...models import Payslip,TentativoP3
+    from ...correttore_p3 import valuta
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        s=ws_get(Payslip,f_id("cedolino_id"))
+        try:
+            e=valuta(s,request.form)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.add(TentativoP3(workspace_id=g.ws.id,cedolino_id=s.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        flash("Verifica P3: %s/100"%e["punti"],"success")
+        return redirect(url_for("assenze.verifica_p3"))
+    slips=[s for s in ws_query(Payslip).filter_by(state="done",credit_note=False).all() if s.get_salary_line_total("P3_RID") and not (s.refunded and s.refunded.state!="cancel")]
+    return render_template("assenze/verifica_p3.html",slips=slips,tentativi=ws_query(TentativoP3).order_by(TentativoP3.id.desc()).all())
