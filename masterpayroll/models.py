@@ -1062,3 +1062,16 @@ class RataTerziLab(db.Model):
 WORKSPACE_MODELS.insert(0,RataTerziLab)
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),PraticaTerziLab)
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),LimiteTerziLab)
+
+
+class VersamentoTerziLab(db.Model):
+    __tablename__="versamenti_terzi_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    rata_id=db.Column(db.Integer,db.ForeignKey("rate_terzi_lab.id",ondelete="RESTRICT"),nullable=False)
+    data=db.Column(db.Date,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","riferimento","rata_id"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,VersamentoTerziLab)
