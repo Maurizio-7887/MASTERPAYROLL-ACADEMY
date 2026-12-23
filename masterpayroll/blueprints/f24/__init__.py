@@ -80,6 +80,10 @@ def f24():
             inail += imp
         else:
             altri.append((r, imp))
+    from ...raccordo_p8 import raccordo
+    p8=raccordo(slips)
+    p8_inps=float(p8["totali"]["contributi_dipendente"]+p8["totali"]["contributi_ditta"])
+    p8_erario=float(p8["totali"]["ritenute_ordinarie"]+p8["totali"]["ritenute_separate"])
     tot_deb = sum(i for _, i in erario_debito)
     tot_cred = sum(i for _, i in erario_credito)
     scad = date(anno + (mese == 12), mese % 12 + 1, 16)
@@ -93,7 +97,7 @@ def f24():
     return render_template("f24/f24.html", anno=anno, mese=mese, periodi=periodi, erario_debito=erario_debito,
                            erario_credito=erario_credito, inps=inps, inail=inail, altri=altri, tot_deb=tot_deb,
                            tot_cred=tot_cred, saldo=tot_deb - tot_cred + inps - inps_credito, scadenza=scad, slips=riep,
-                           inps_credito=inps_credito)
+                           inps_credito=inps_credito,p8=p8,p8_inps=p8_inps,p8_erario=p8_erario,saldo_integrato=tot_deb-tot_cred+inps-inps_credito+p8_inps+p8_erario)
 
 
 @bp.route("/adempimenti-lab")
@@ -130,6 +134,12 @@ def adempimenti_lab():
     from ...raccordo_p8 import raccordo
     p8_mese=raccordo(mensili)
     p8_anno=raccordo(annuali)
+    p8t=p8_mese["totali"]
+    tot_integrato=dict(tot)
+    for k,p in (("imponibile","imponibile_previdenziale"),("dip","contributi_dipendente"),("azienda","contributi_ditta")):
+        tot_integrato[k]=round(tot[k]+float(p8t[p]),2)
+    tot_integrato["saldo"]=round(tot_integrato["dip"]+tot_integrato["azienda"]-tot_integrato["anticipi"],2)
+    f24_integrato=round(f24_saldo+float(p8t["contributi_dipendente"]+p8t["contributi_ditta"]+p8t["ritenute_ordinarie"]+p8t["ritenute_separate"]),2)
     if request.args.get("formato") == "zip":
         def csv_bytes(headers, rows):
             out = io.StringIO()
@@ -185,4 +195,4 @@ def adempimenti_lab():
             esito = "Inserisci un importo numerico."
     return render_template("f24/adempimenti_lab.html", f24_saldo=f24_saldo, esito=esito, inail=inail, inail_base=inail_base, cu=cu,
                            anno=anno, mese=mese, elenco=elenco, tot=tot,
-                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali,p8_mese=p8_mese,p8_anno=p8_anno)
+                           ritenute=ritenute, mesi_presenti=mesi_presenti, mensili=mensili, annuali=annuali,p8_mese=p8_mese,p8_anno=p8_anno,tot_integrato=tot_integrato,f24_integrato=f24_integrato)
