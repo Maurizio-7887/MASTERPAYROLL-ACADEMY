@@ -116,6 +116,8 @@ def create_app(test_config=None):
     from .blueprints import AREE
     for nome in AREE:
         app.register_blueprint(importlib.import_module(f".blueprints.{nome}", __name__).bp)
+    from .blueprints.monitoraggio import bp as monitoraggio_bp   # avanzamento per il pannello docente centrale
+    app.register_blueprint(monitoraggio_bp)
 
     @app.before_request
     def _csrf_and_tracking():
