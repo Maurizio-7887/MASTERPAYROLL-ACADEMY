@@ -1,0 +1,54 @@
+import json
+from datetime import date
+from .models import Employee,CompetenzaP8Lab,Payslip,db
+from .payroll import blocca_workspace
+from .mensilita_aggiuntive import quattordicesima,arretrati
+
+def calcola(tipo,dati,mese):
+    if not isinstance(mese,date) or mese.day!=1:
+        raise ValueError("Indicare il primo giorno del mese di pagamento.")
+    if tipo=="quattordicesima":
+        return quattordicesima(**dati)
+    if tipo=="arretrati":
+        if dati.get("anno_pagamento")!=mese.year:
+            raise ValueError("Anno di pagamento non coerente.")
+        return arretrati(**dati)
+    raise ValueError("Tipo competenza non valido.")
+
+def serializza(d):
+    return json.dumps(d,default=str,sort_keys=True)
+
+def salva(ws,employee_id,riferimento,tipo,mese,dati):
+    blocca_workspace(ws)
+    if not Employee.query.filter_by(workspace_id=ws,id=employee_id).first():
+        raise ValueError("Dipendente non disponibile.")
+    riferimento=riferimento.strip()
+    if not riferimento or len(riferimento)>100:
+        raise ValueError("Riferimento obbligatorio.")
+    risultato=calcola(tipo,dati,mese)
+    p=CompetenzaP8Lab.query.filter_by(workspace_id=ws,employee_id=employee_id,riferimento=riferimento).first()
+    if p and p.stato=="confermata":
+        if p.tipo==tipo and p.mese_pagamento==mese and p.dati==serializza(dati):
+            return p
+        raise ValueError("Competenza confermata: occorre una rettifica.")
+    if not p:
+        p=CompetenzaP8Lab(workspace_id=ws,employee_id=employee_id,riferimento=riferimento)
+        db.session.add(p)
+    p.tipo,p.mese_pagamento,p.dati,p.risultato=tipo,mese,serializza(dati),serializza(risultato)
+    db.session.flush()
+    return p
+
+def conferma(ws,ident):
+    blocca_workspace(ws)
+    p=CompetenzaP8Lab.query.filter_by(workspace_id=ws,id=ident).first()
+    if not p:
+        raise ValueError("Competenza non disponibile.")
+    if p.stato=="confermata":
+        return p
+    if Payslip.query.filter(Payslip.workspace_id==ws,Payslip.employee_id==p.employee_id,Payslip.state=="done",Payslip.date_from<=p.mese_pagamento,Payslip.date_to>=p.mese_pagamento).first():
+        raise ValueError("Periodo già confermato: occorre una rettifica.")
+    if serializza(calcola(p.tipo,json.loads(p.dati),p.mese_pagamento))!=p.risultato:
+        raise ValueError("Calcolo non coerente.")
+    p.stato="confermata"
+    db.session.flush()
+    return p
