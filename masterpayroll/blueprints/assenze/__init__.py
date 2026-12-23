@@ -861,3 +861,30 @@ def chiusure_mensili():
         db.session.commit()
         return redirect(url_for("assenze.chiusure_mensili"))
     return render_template("assenze/chiusure_mensili.html",rows=ChiusuraMensileLab.query.filter_by(workspace_id=g.ws.id).order_by(ChiusuraMensileLab.mese.desc(),ChiusuraMensileLab.id.desc()).all(),sola_lettura=g.ws_altrui)
+
+
+@bp.route("/chiusure-annuali",methods=["GET","POST"])
+@handle_user_error
+def chiusure_annuali():
+    from flask import abort,session
+    from ...chiusura_annuale import verifica,chiudi,riapri
+    from ...models import ChiusuraAnnualeLab
+    anno=request.args.get("anno",2027,type=int)
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        anno=f_int("anno")
+        autore="Workspace "+str(g.ws.id)+" / utente "+str(session.get("user_id",""))
+        try:
+            if request.form.get("azione")=="riapri":
+                riapri(g.ws.id,f_id("ident"),autore,f_str("motivo"))
+            else:
+                chiudi(g.ws.id,anno,autore)
+        except ValueError as exc:
+            db.session.rollback()
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        return redirect(url_for("assenze.chiusure_annuali",anno=anno))
+    if not 2000<=anno<=2100:
+        raise payroll.UserError("Anno non valido.")
+    return render_template("assenze/chiusure_annuali.html",p=verifica(g.ws.id,anno),rows=ChiusuraAnnualeLab.query.filter_by(workspace_id=g.ws.id,anno=anno).order_by(ChiusuraAnnualeLab.id.desc()).all(),sola_lettura=g.ws_altrui)
