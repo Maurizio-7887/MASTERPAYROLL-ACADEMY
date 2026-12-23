@@ -924,7 +924,7 @@ def riconcilia_cu():
     try:
         if ident:
             p=verifica(g.ws.id,ident,anno)
-            sim=simulazione_conguaglio(p["imponibile"],p["ritenute"],giorni,request.args.get("determinato")=="1")
+            sim=simulazione_conguaglio(p["imponibile_integrato"],p["ritenute_integrate"],giorni,request.args.get("determinato")=="1") if not p["anomalie_p8"] else None
     except ValueError as exc:
         raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/riconcilia_cu.html",p=p,sim=sim,anno=anno,ident=ident,giorni=giorni,determinato=request.args.get("determinato")=="1",employees=ws_query(Employee).order_by(Employee.last_name).all())
