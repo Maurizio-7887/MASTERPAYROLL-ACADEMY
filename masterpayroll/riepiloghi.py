@@ -78,6 +78,14 @@ def prima_nota(slips):
         for ln in s.line_ids:
             for pref,k,segno in (("P8_LORDO_","p8_lordo",1),("P8_CONTRIBUTI_","p8_contributi",-1),("P8_IMPOSTA_","p8_imposta",-1)):
                 if ln.code and ln.code.startswith(pref):
+                    if k=="p8_lordo":
+                        from .models import LiquidazioneP8Lab,CompetenzaP8Lab
+                        ident=int(ln.code.rsplit("_",1)[1])
+                        legame=LiquidazioneP8Lab.query.filter_by(workspace_id=s.workspace_id,competenza_id=ident).first()
+                        pratica=CompetenzaP8Lab.query.filter_by(workspace_id=s.workspace_id,id=ident).first()
+                        if legame and pratica and pratica.tipo=="quattordicesima" and s.id in (legame.cedolino_id,legame.storno_id):
+                            t["p8_utilizzo_ratei"]+=sg*ln.total
+                            continue
                     t[k]+=sg*ln.total*segno
             if ln.code and ln.code.startswith("P4_"):
                 t["debiti_terzi"] -= sg * ln.total
@@ -96,7 +104,7 @@ def prima_nota(slips):
     for k,conto,descrizione,lato in [("crediti_730","P6C","Crediti erario assistenza fiscale","dare"),("debiti_730","P6D","Debiti erario assistenza fiscale","avere")]:
         if abs(t[k]) >= 0.005:
             righe.append(dict(chiave=k,conto=conto,descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
-    for k,descrizione,lato in [("p8_lordo","Competenze aggiuntive P8","dare"),("p8_contributi","Debiti previdenziali P8","avere"),("p8_imposta","Debiti fiscali P8","avere")]:
+    for k,descrizione,lato in [("p8_utilizzo_ratei","Debiti per quattordicesima maturata","dare"),("p8_lordo","Competenze aggiuntive P8","dare"),("p8_contributi","Debiti previdenziali P8","avere"),("p8_imposta","Debiti fiscali P8","avere")]:
         if abs(t[k])>=0.005:
             righe.append(dict(chiave=k,conto=k.upper(),descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
