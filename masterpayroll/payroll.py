@@ -586,6 +586,11 @@ def buste_in_conflitto(slip, soli_confermati=False):
 def compute_sheet(slip, author=""):
     """Cancella le righe, ricalcola, assegna il numero, stato 'In attesa'."""
     blocca_workspace(slip.workspace_id)
+    from .integrazione730 import proteggi
+    try:
+        proteggi(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
     try:
         proteggi_rate(slip)
@@ -612,6 +617,8 @@ def compute_sheet(slip, author=""):
     from .pratiche_terzi import applica_cedolino
     try:
         applica_cedolino(slip)
+        from .integrazione730 import applica
+        applica(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     slip.state = "verify"
@@ -623,6 +630,11 @@ def compute_sheet(slip, author=""):
 
 def action_payslip_draft(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .integrazione730 import proteggi
+    try:
+        proteggi(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
     try:
         proteggi_rate(slip)
@@ -664,6 +676,8 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
         raise UserError("Calcola il cedolino prima di confermarlo: non contiene righe.")
     from .pratiche_terzi import conferma_cedolino
     try:
+        from .integrazione730 import verifica
+        verifica(slip)
         conferma_cedolino(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
@@ -674,6 +688,11 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
 
 def action_payslip_cancel(slip, author=""):
     blocca_workspace(slip.workspace_id)
+    from .integrazione730 import proteggi
+    try:
+        proteggi(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .pratiche_terzi import proteggi_rate
     try:
         proteggi_rate(slip)
@@ -721,6 +740,11 @@ def copy_payslip(slip, **default):
 def refund_sheet(slip, author=""):
     """Storno: copia la busta come nota di credito confermata e la collega all'originale."""
     blocca_workspace(slip.workspace_id)
+    from .integrazione730 import proteggi
+    try:
+        proteggi(slip)
+    except ValueError as exc:
+        raise UserError(str(exc)) from exc
     from .pratiche_terzi import prepara_storno, registra_storno
     db.session.flush()
     db.session.refresh(slip)
