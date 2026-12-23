@@ -777,3 +777,16 @@ def ratei_p8():
         except (ValueError,AttributeError) as exc:
             raise payroll.UserError(str(exc)) from exc
     return render_template("assenze/ratei_p8.html",risultato=risultato,employees=ws_query(Employee).order_by(Employee.last_name).all())
+
+
+@bp.route("/competenze-p8/riconciliazione",methods=["GET","POST"])
+@handle_user_error
+def riconciliazione_p8():
+    from ...contabilita_ratei_p8 import riconcilia
+    risultato=None
+    if request.method=="POST":
+        try:
+            risultato=riconcilia(**{k:f_str(k) for k in ("saldo_iniziale","maturato","liquidato","contributi","imposta")})
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+    return render_template("assenze/riconciliazione_p8.html",risultato=risultato)
