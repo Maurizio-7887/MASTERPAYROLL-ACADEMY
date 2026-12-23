@@ -909,3 +909,20 @@ def riconcilia_adempimenti():
     if not 2000<=anno<=2100 or not 1<=mese<=12:
         raise payroll.UserError("Periodo non valido.")
     return render_template("assenze/riconcilia_adempimenti.html",p=mensile(g.ws.id,anno,mese))
+
+
+@bp.route("/riconcilia-cu")
+@handle_user_error
+def riconcilia_cu():
+    from ...riconcilia_cu import verifica,simulazione_conguaglio
+    anno=request.args.get("anno",2027,type=int)
+    ident=request.args.get("employee_id",type=int)
+    giorni=request.args.get("giorni",365,type=int)
+    p=sim=None
+    try:
+        if ident:
+            p=verifica(g.ws.id,ident,anno)
+            sim=simulazione_conguaglio(p["imponibile"],p["ritenute"],giorni,request.args.get("determinato")=="1")
+    except ValueError as exc:
+        raise payroll.UserError(str(exc)) from exc
+    return render_template("assenze/riconcilia_cu.html",p=p,sim=sim,anno=anno,ident=ident,giorni=giorni,determinato=request.args.get("determinato")=="1",employees=ws_query(Employee).order_by(Employee.last_name).all())
