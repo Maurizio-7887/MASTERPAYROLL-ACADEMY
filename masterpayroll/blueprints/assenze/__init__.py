@@ -216,3 +216,26 @@ def genitorialita(leave_id):
         return redirect(url_for("assenze.genitorialita",leave_id=lv.id))
     pratiche = ws_query(PraticaGenitorialita).filter_by(leave_id=lv.id).order_by(PraticaGenitorialita.mese).all()
     return render_template("assenze/genitorialita.html",lv=lv,pratiche=pratiche)
+
+
+@bp.route("/genitorialita/verifica", methods=["GET","POST"])
+@handle_user_error
+def verifica_p1():
+    import json
+    from ...models import Payslip, TentativoP1
+    from ...correttore_p1 import valuta_p1
+    if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        slip = ws_get(Payslip, f_id("cedolino_id"))
+        try:
+            esito = valuta_p1(slip, request.form)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.add(TentativoP1(workspace_id=g.ws.id, cedolino_id=slip.id,
+                                   punti=esito["punti"], esiti=json.dumps(esito["esiti"])))
+        db.session.commit()
+        flash("Verifica P1: %s/100" % esito["punti"], "success")
+        return redirect(url_for("assenze.verifica_p1"))
+    slips = ws_query(Payslip).filter_by(state="done", credit_note=False).all()
+    tentativi = ws_query(TentativoP1).order_by(TentativoP1.id.desc()).all()
+    return render_template("assenze/verifica_p1.html", slips=slips, tentativi=tentativi)
