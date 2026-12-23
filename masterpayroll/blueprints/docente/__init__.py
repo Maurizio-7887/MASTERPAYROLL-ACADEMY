@@ -376,3 +376,17 @@ def monitor_p8(user_id):
     tentativi=TentativoP8.query.filter_by(workspace_id=ws).order_by(TentativoP8.id.desc()).all() if ws else []
     pratiche=CompetenzaP8Lab.query.filter_by(workspace_id=ws).all() if ws else []
     return render_template("docente/p8.html",u=u,tentativi=tentativi,pratiche=pratiche,migliore=max((t.punti for t in tentativi),default=0))
+
+
+@bp.route("/allievo/<int:user_id>/control-tower")
+@docente_required
+def control_tower(user_id):
+    from ...control_tower_docente import scheda
+    u=db.session.get(User,user_id)
+    if not u or u.role!="allievo":
+        abort(404)
+    anno=request.args.get("anno",2027,type=int)
+    if not 2000<=anno<=2100:
+        abort(400)
+    p=scheda(u.workspace.id if u.workspace else None,anno)
+    return render_template("docente/control_tower.html",u=u,p=p)
