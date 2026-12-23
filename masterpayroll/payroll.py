@@ -687,6 +687,8 @@ def action_payslip_done(slip, author="", without_compute_sheet=False):
         from .integrazione_p8 import verifica as verifica_p8
         verifica_p8(slip)
         conferma_cedolino(slip)
+        from .integrazione_p8 import registra_liquidazioni
+        registra_liquidazioni(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     old = snapshot(slip)
@@ -753,8 +755,7 @@ def refund_sheet(slip, author=""):
     from .integrazione730 import proteggi
     try:
         proteggi(slip)
-        from .integrazione_p8 import proteggi as proteggi_p8
-        proteggi_p8(slip)
+        from .integrazione_p8 import prepara_storno as prepara_p8, registra_storno as storna_p8
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     from .pratiche_terzi import prepara_storno, registra_storno
@@ -766,6 +767,7 @@ def refund_sheet(slip, author=""):
         raise UserError("Esiste già uno storno per questa busta.")
     try:
         rate_p4 = prepara_storno(slip)
+        rate_p8 = prepara_p8(slip)
     except ValueError as exc:
         raise UserError(str(exc)) from exc
     refund = copy_payslip(slip, credit_note=True, name=f"Storno: {slip.name}")
@@ -774,6 +776,7 @@ def refund_sheet(slip, author=""):
                 author=author)
     action_payslip_done(refund, author, without_compute_sheet=True)
     registra_storno(slip, refund, rate_p4)
+    storna_p8(slip, refund, rate_p8)
     slip.refunded = refund
     slip.refunded_id = refund.id
     log_message(slip.workspace_id, "hr.payslip", slip.id, body=f"Stornata con {refund.number}", author=author)
