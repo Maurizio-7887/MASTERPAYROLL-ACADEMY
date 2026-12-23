@@ -1075,3 +1075,16 @@ class VersamentoTerziLab(db.Model):
     __table_args__=(db.UniqueConstraint("workspace_id","riferimento","rata_id"),db.CheckConstraint("importo > 0"))
 
 WORKSPACE_MODELS.insert(0,VersamentoTerziLab)
+
+
+class TentativoP4(db.Model):
+    __tablename__="tentativi_p4"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    cedolino_id=db.Column(db.Integer,db.ForeignKey("payslips.id",ondelete="CASCADE"),nullable=False)
+    punti=db.Column(db.Integer,nullable=False)
+    esiti=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.CheckConstraint("punti >= 0 AND punti <= 100"),)
+
+WORKSPACE_MODELS.insert(0,TentativoP4)
