@@ -46,3 +46,37 @@ def calcola_obbligatorio(*, evento, inizio, fine, mese, mensile, rmg,
                 credito_inps=indennita if anticipato else zero,
                 fonte_parametri=fonte_parametri,
                 avviso="SIMULAZIONE DIDATTICA - NON INVIARE")
+
+
+def voci_cedolino(risultato):
+    """Adattatore P1: il pagamento diretto non aumenta il netto aziendale.
+    Importi positivi in ingresso; la riduzione è esposta con segno negativo.
+    Il credito INPS è informativo e non è una seconda competenza.
+    """
+    r = risultato
+    return [
+        dict(codice="P1_RID", descrizione="Riduzione retribuzione ordinaria",
+             importo=-r["riduzione"], competenza=True),
+        dict(codice="P1_DITTA", descrizione="Integrazione aziendale",
+             importo=r["integrazione"], competenza=True),
+        dict(codice="P1_INPS", descrizione="Indennità INPS anticipata",
+             importo=r["anticipo_inps"], competenza=True),
+        dict(codice="P1_DIRETTO", descrizione="Indennità INPS diretta",
+             importo=r["pagamento_diretto"], competenza=False),
+        dict(codice="P1_RECUPERO", descrizione="Credito per anticipo INPS",
+             importo=r["credito_inps"], competenza=False),
+    ]
+
+
+def riconcilia_cedolino(risultato):
+    """Controllo pre-fiscale; non sostituisce il calcolo contributivo e IRPEF."""
+    voci = voci_cedolino(risultato)
+    variazione = sum((v["importo"] for v in voci if v["competenza"]), Decimal("0"))
+    r = risultato
+    if r["anticipo_inps"] + r["pagamento_diretto"] != r["indennita"]:
+        raise ValueError("Indennità non riconciliata.")
+    if r["credito_inps"] != r["anticipo_inps"]:
+        raise ValueError("Credito INPS non riconciliato.")
+    return dict(variazione_lordo_aziendale=_euro(variazione),
+                variazione_lordo_complessivo=_euro(variazione+r["pagamento_diretto"]),
+                credito_inps=r["credito_inps"], voci=voci)
