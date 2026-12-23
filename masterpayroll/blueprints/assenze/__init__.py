@@ -291,3 +291,35 @@ def permessi104():
         return redirect(url_for("assenze.permessi104"))
     return render_template("assenze/permessi104.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),
         pratiche=ws_query(Autorizzazione104Lab).order_by(Autorizzazione104Lab.mese.desc()).all())
+
+
+@bp.route("/permessi104/verifica",methods=["GET","POST"])
+@handle_user_error
+def verifica_p2():
+    import json
+    from flask import abort
+    from ...models import Payslip,TentativoP2
+    from ...correttore_p2 import valuta
+    from ...adempimenti_p2 import prospetti
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        s=ws_get(Payslip,f_id("cedolino_id"))
+        try:
+            e=valuta(s,request.form)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.add(TentativoP2(workspace_id=g.ws.id,cedolino_id=s.id,punti=e["punti"],esiti=json.dumps(e["esiti"])))
+        db.session.commit()
+        flash("Verifica P2: %s/100"%e["punti"],"success")
+        return redirect(url_for("assenze.verifica_p2"))
+    mese=request.args.get("mese",date.today().strftime("%Y-%m"))
+    try:
+        d=date.fromisoformat(mese+"-01")
+        report=prospetti(g.ws.id,d.year,d.month)
+    except ValueError as exc:
+        raise payroll.UserError(str(exc)) from exc
+    slips=ws_query(Payslip).filter_by(state="done",credit_note=False).all()
+    return render_template("assenze/verifica_p2.html",mese=mese,report=report,slips=slips,
+        tentativi=ws_query(TentativoP2).order_by(TentativoP2.id.desc()).all())
