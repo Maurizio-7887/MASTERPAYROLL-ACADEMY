@@ -27,4 +27,4 @@
       <table class="table table-sm mb-0 small">{% for a in ultime %}<tr><td>{{ a.ts.strftime('%d/%m %H:%M:%S') }}</td><td>{{ a.metodo }}</td><td>{{ a.path }}</td></tr>{% endfor %}</table></div>
   </div>
 </div>
-<p><a href="{{url_for('docente.monitor_p2',user_id=u.id)}}">Monitor P2</a></p><p><a class="btn btn-primary" href="{{url_for('docente.monitor_p4',user_id=u.id)}}">Monitor P4 — Trattenute verso terzi</a></p><p><a href="{{url_for('docente.monitor_p3',user_id=u.id)}}">Monitor P3 — Cassa integrazione</a></p>{% endblock %}
+<p><a href="{{url_for('docente.monitor_p2',user_id=u.id)}}">Monitor P2</a></p><p><a class="btn btn-primary" href="{{url_for('docente.monitor_p4',user_id=u.id)}}">Monitor P4 — Trattenute verso terzi</a></p><p><a href="{{url_for('docente.monitor_p3',user_id=u.id)}}">Monitor P3 — Cassa integrazione</a></p><p><a href="{{url_for('docente.monitor_p5',user_id=u.id)}}">Monitor P5 — UniLav</a></p>{% endblock %}
