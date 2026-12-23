@@ -1289,3 +1289,27 @@ class TentativoP8(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(0,TentativoP8)
+
+
+class RateoP8Lab(db.Model):
+    __tablename__="ratei_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    fonte=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),db.CheckConstraint("importo >= 0"))
+
+class UtilizzoRateoP8Lab(db.Model):
+    __tablename__="utilizzi_ratei_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    rateo_id=db.Column(db.Integer,db.ForeignKey("ratei_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    importo=db.Column(db.Numeric(14,2),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","competenza_id","rateo_id"),db.CheckConstraint("importo > 0"))
+
+WORKSPACE_MODELS.insert(0,UtilizzoRateoP8Lab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),RateoP8Lab)
