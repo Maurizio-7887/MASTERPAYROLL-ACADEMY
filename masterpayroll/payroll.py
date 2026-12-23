@@ -330,7 +330,17 @@ def get_payroll_dict(slip, contracts):
             raise UserError("Controlla le aliquote dell'apprendistato in Impostazioni / Tabelle.")
         res["reddito_ordinario_annuo"] = round(contract.retribuzione_mensile * 12 * (1 - aliq / 100), 2)
         res.update(inf_rid=0., inf_ditta=0., inf_inail=0., cong_rid=0., cong_ditta=0., cong_inps=0., tfr_assenze=0.)
+        res.update(p1_rid=0., p1_ditta=0., p1_inps=0., p1_diretto=0., p1_recupero=0.)
         if slip.struct and slip.struct.code == "IT_ORD" and not slip.credit_note:
+            from .genitorialita import pratiche_obbligatorie_periodo
+            try:
+                p1 = pratiche_obbligatorie_periodo(slip.employee, contract, slip.date_from, slip.date_to)
+            except ValueError as exc:
+                raise UserError(str(exc)) from exc
+            for chiave, campo in (("p1_rid","riduzione"), ("p1_ditta","integrazione"),
+                                  ("p1_inps","anticipo_inps"), ("p1_diretto","pagamento_diretto"),
+                                  ("p1_recupero","credito_inps")):
+                res[chiave] = float(sum(x[campo] for x in p1))
             res.update(pratiche_periodo(slip.employee, contract, slip.date_from, slip.date_to))
         # malattia: giorni dell'evento per fascia e indennità a carico INPS anticipata in busta
         from .hr_service import malattia_periodo
