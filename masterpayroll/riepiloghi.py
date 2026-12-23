@@ -67,6 +67,8 @@ def prima_nota(slips):
         lc = defaultdict(float)
         for ln in s.line_ids:
             lc[ln.code] += sg * ln.total
+        t["crediti_730"] += lc["P6_RIMB"]
+        t["debiti_730"] -= lc["P6_DEB"] + lc["P6_ACC"] + lc["P6_INT"]
         t["oneri"] += lc["INPS_DITTA"]
         t["inail"] += lc["INAIL"]
         t["tfr"] += lc["TFR"]
@@ -88,6 +90,9 @@ def prima_nota(slips):
     if abs(t["debiti_terzi"]) >= 0.005:
         righe.append({"chiave":"debiti_terzi","conto":"P4","descrizione":"Debiti verso terzi (trattenute)",
                       "dare":0.0,"avere":round(t["debiti_terzi"],2)})
+    for k,conto,descrizione,lato in [("crediti_730","P6C","Crediti erario assistenza fiscale","dare"),("debiti_730","P6D","Debiti erario assistenza fiscale","avere")]:
+        if abs(t[k]) >= 0.005:
+            righe.append(dict(chiave=k,conto=conto,descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
     diff = round(sum(r["dare"] for r in righe) - sum(r["avere"] for r in righe), 2)
     if 0.005 <= abs(diff) <= 0.10:
@@ -149,7 +154,9 @@ def dati_cu(employee, anno, ws_id):
         sg = -1 if s.credit_note else 1
         for ln in s.line_ids:
             v = sg * ln.total
-            if ln.code == "IMP_FISC":
+            if ln.code in ("P6_RIMB","P6_DEB","P6_ACC","P6_INT"):
+                tot[ln.code] += v if ln.code=="P6_RIMB" else -v
+            elif ln.code == "IMP_FISC":
                 tot["IMP_FISC"] += v
             elif ln.code in ("IRPEF", "IRPEF13", "IRPEF_CESS", "CONG_IRPEF"):
                 tot["IRPEF"] -= v
