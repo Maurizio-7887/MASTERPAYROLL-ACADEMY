@@ -1171,3 +1171,36 @@ class TentativoP5(db.Model):
     __table_args__=(db.CheckConstraint("punti BETWEEN 0 AND 100"),)
 
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Contract),TentativoP5)
+
+
+class Pratica730Lab(db.Model):
+    __tablename__="pratiche_730_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="RESTRICT"),nullable=False)
+    anno=db.Column(db.Integer,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    primo_mese=db.Column(db.Date,nullable=False)
+    mese_acconto=db.Column(db.Date,nullable=False)
+    credito=db.Column(db.Numeric(14,2),nullable=False)
+    debito=db.Column(db.Numeric(14,2),nullable=False)
+    acconto=db.Column(db.Numeric(14,2),nullable=False)
+    numero_rate=db.Column(db.Integer,nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","anno"),db.CheckConstraint("credito>=0 AND debito>=0 AND acconto>=0"),db.CheckConstraint("numero_rate BETWEEN 1 AND 12"))
+
+class Conguaglio730Lab(db.Model):
+    __tablename__="conguagli_730_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    pratica_id=db.Column(db.Integer,db.ForeignKey("pratiche_730_lab.id",ondelete="RESTRICT"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    capienza_netto=db.Column(db.Numeric(14,2),nullable=False)
+    capienza_rimborso=db.Column(db.Numeric(14,2),nullable=False)
+    interessi=db.Column(db.Numeric(14,2),nullable=False)
+    risultato=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    __table_args__=(db.UniqueConstraint("workspace_id","pratica_id","mese"),)
+
+WORKSPACE_MODELS.insert(0,Conguaglio730Lab)
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),Pratica730Lab)
