@@ -5,7 +5,7 @@ from datetime import date
 from flask import flash, g, redirect, render_template, request, url_for
 from ... import payroll
 from ...hr_service import leave_duration
-from ...models import (Employee, Leave, LeaveType, PraticaIndennita, ResourceCalendar, ResourceCalendarLeave, db)
+from ...models import (Employee, Leave, LeaveType, PraticaIndennita, PraticaGenitorialita, ResourceCalendar, ResourceCalendarLeave, db)
 from ..comune import (f_bool, f_date, f_float, f_id, f_int, f_str, handle_user_error, ws_get, ws_query)
 
 from ..comune import area
@@ -82,6 +82,8 @@ def leave(leave_id=None):
             lv.state = "validate"
         db.session.commit()
         flash("Assenza salvata.", "success")
+        if ltype.code in ("MAT_OBB", "PAT_OBB"):
+            return redirect(url_for("assenze.genitorialita", leave_id=lv.id))
         if ltype.code in ("INF", "CONG"):
             return redirect(url_for("assenze.indennita", leave_id=lv.id))
         return redirect(url_for("assenze.leaves"))
@@ -172,3 +174,45 @@ def holidays():
     anno = request.args.get("anno", type=int) or date.today().year
     rows = [h for h in ws_query(ResourceCalendarLeave).order_by(ResourceCalendarLeave.date) if h.date.year == anno]
     return render_template("assenze/holidays.html", rows=rows, anno=anno, calendars=_calendars())
+
+
+@bp.route("/leaves/<int:leave_id>/genitorialita", methods=["GET", "POST"])
+@handle_user_error
+def genitorialita(leave_id):
+    from ...genitorialita import calcola_obbligatorio
+    from calendar import monthrange
+    lv = ws_get(Leave, leave_id)
+    if lv.holiday_status.code not in ("MAT_OBB", "PAT_OBB"):
+        raise payroll.UserError("Assenza non compatibile con P1.")
+    evento = "maternita_obbligatoria" if lv.holiday_status.code == "MAT_OBB" else "paternita_obbligatoria"
+    if request.method == "POST":
+        payroll.blocca_workspace(g.ws.id)
+        db.session.refresh(lv)
+        mese = f_date("mese")
+        if not mese or mese.day != 1 or lv.request_unit_hours or lv.state != "validate":
+            raise payroll.UserError("Indica il primo giorno del mese e approva l'assenza a giorni interi.")
+        fine = mese.replace(day=monthrange(mese.year,mese.month)[1])
+        payroll.verifica_assenza_modificabile(g.ws.id, lv.employee_id, mese, fine)
+        dati = dict(rmg=f_float("rmg"), aliquota=f_float("aliquota"),
+                    giorni_indennizzabili=f_int("giorni_indennizzabili"),
+                    integrazione_pct=f_float("integrazione_pct"),
+                    anticipato=f_bool("anticipato"), fonte_parametri=f_str("fonte_parametri"))
+        try:
+            calcola_obbligatorio(evento=evento, inizio=lv.date_from, fine=lv.date_to,
+                                 mese=mese, mensile=1, **dati)
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        if len(dati["fonte_parametri"]) > 500 or dati["rmg"] > 10000:
+            raise payroll.UserError("Parametri fuori limite.")
+        p = ws_query(PraticaGenitorialita).filter_by(leave_id=lv.id,mese=mese).first()
+        if p is None:
+            p = PraticaGenitorialita(workspace_id=g.ws.id,leave_id=lv.id,mese=mese)
+            db.session.add(p)
+        p.evento = evento
+        for k,v in dati.items():
+            setattr(p,k,v)
+        db.session.commit()
+        flash("Fascicolo P1 salvato. Ricalcola il cedolino ordinario.", "success")
+        return redirect(url_for("assenze.genitorialita",leave_id=lv.id))
+    pratiche = ws_query(PraticaGenitorialita).filter_by(leave_id=lv.id).order_by(PraticaGenitorialita.mese).all()
+    return render_template("assenze/genitorialita.html",lv=lv,pratiche=pratiche)
