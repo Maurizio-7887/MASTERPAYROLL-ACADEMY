@@ -419,3 +419,48 @@ def verifica_p4():
     ids={r.cedolino_id for r in ws_query(RataTerziLab).all()}
     slips=ws_query(Payslip).filter(Payslip.id.in_(ids),Payslip.state=="done",Payslip.credit_note.is_(False)).all()
     return render_template("assenze/verifica_p4.html",slips=slips,tentativi=ws_query(TentativoP4).order_by(TentativoP4.id.desc()).all())
+
+
+@bp.route("/cassa-integrazione",methods=["GET","POST"])
+@handle_user_error
+def cassa_integrazione():
+    from flask import abort
+    from calendar import monthrange
+    from ...models import AutorizzazioneCigLab
+    from ...cassa_integrazione import numero,calcola_pratica
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        payroll.blocca_workspace(g.ws.id)
+        emp=ws_get(Employee,f_id("employee_id"))
+        mese=f_date("mese")
+        if not mese or mese.day!=1:
+            raise payroll.UserError("Indicare il primo giorno del mese.")
+        payroll.verifica_assenza_modificabile(g.ws.id,emp.id,mese,mese.replace(day=monthrange(mese.year,mese.month)[1]))
+        try:
+            dati={k:numero(request.form.get(k,"").replace(",",".")) for k in ("ore_previste","ore_autorizzate","ore_sospese","retribuzione_oraria","aliquota","massimale_orario")}
+            dati.update(tipo=f_str("tipo"),modalita=f_str("modalita"),riferimento=f_str("riferimento"),fonte=f_str("fonte"))
+            if len(dati["riferimento"])>100 or len(dati["fonte"])>500:
+                raise ValueError("Riferimento o fonte troppo lunghi.")
+            for k in ("ore_previste","ore_autorizzate","ore_sospese","aliquota"):
+                if dati[k]!=dati[k].quantize(__import__("decimal").Decimal(".01")):
+                    raise ValueError("Massimo due decimali per ore e aliquota.")
+            for k in ("retribuzione_oraria","massimale_orario"):
+                if dati[k]!=dati[k].quantize(__import__("decimal").Decimal(".0001")):
+                    raise ValueError("Massimo quattro decimali per importi orari.")
+            from types import SimpleNamespace
+            calcola_pratica(SimpleNamespace(mese=mese,**dati))
+        except (ValueError,ArithmeticError) as exc:
+            raise payroll.UserError(str(exc)) from exc
+        a=ws_query(AutorizzazioneCigLab).filter_by(employee_id=emp.id,mese=mese).first()
+        if a is None:
+            a=AutorizzazioneCigLab(workspace_id=g.ws.id,employee_id=emp.id,mese=mese)
+            db.session.add(a)
+        for k,v in dati.items():
+            setattr(a,k,v)
+        db.session.commit()
+        flash("Autorizzazione P3 salvata.","success")
+        return redirect(url_for("assenze.cassa_integrazione"))
+    rows=ws_query(AutorizzazioneCigLab).order_by(AutorizzazioneCigLab.mese.desc()).all()
+    return render_template("assenze/cassa_integrazione.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),
+        rows=rows,risultati={a.id:calcola_pratica(a) for a in rows})
