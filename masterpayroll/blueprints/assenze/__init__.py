@@ -501,3 +501,47 @@ def verifica_p3():
         return redirect(url_for("assenze.verifica_p3"))
     slips=[s for s in ws_query(Payslip).filter_by(state="done",credit_note=False).all() if s.get_salary_line_total("P3_RID") and not (s.refunded and s.refunded.state!="cancel")]
     return render_template("assenze/verifica_p3.html",slips=slips,tentativi=ws_query(TentativoP3).order_by(TentativoP3.id.desc()).all())
+
+
+@bp.route("/unilav",methods=["GET","POST"])
+@handle_user_error
+def unilav():
+    import json
+    from flask import abort
+    from ...models import Contract,ComunicazioneUnilavLab
+    from ...servizio_unilav import crea,accetta,annulla
+    if request.method=="POST":
+        if g.ws_altrui:
+            abort(403)
+        try:
+            azione=request.form.get("azione")
+            if azione=="crea":
+                crea(g.ws.id,f_id("contract_id"),f_str("evento"),f_date("decorrenza"),
+                    f_date("nuova_fine") if request.form.get("nuova_fine") else None,
+                    request.form.get("nuovo_tipo") or None,
+                    int(request.form["precedente_id"]) if request.form.get("precedente_id") else None)
+            elif azione=="accetta":
+                accetta(g.ws.id,f_id("comunicazione_id"))
+            elif azione=="annulla":
+                annulla(g.ws.id,f_id("comunicazione_id"),f_str("motivo"))
+            else:
+                raise ValueError("Azione non valida.")
+        except ValueError as exc:
+            raise payroll.UserError(str(exc)) from exc
+        db.session.commit()
+        flash("Operazione UniLav simulata registrata.","success")
+        return redirect(url_for("assenze.unilav"))
+    rows=ws_query(ComunicazioneUnilavLab).order_by(ComunicazioneUnilavLab.id.desc()).all()
+    return render_template("assenze/unilav.html",contratti=ws_query(Contract).order_by(Contract.id).all(),rows=rows,
+        dati={r.id:json.loads(r.dati) for r in rows},ricevute={r.id:json.loads(r.ricevuta) for r in rows if r.ricevuta})
+
+@bp.route("/unilav/<int:ident>/ricevuta")
+@handle_user_error
+def ricevuta_unilav(ident):
+    import json
+    from flask import abort
+    from ...models import ComunicazioneUnilavLab
+    c=ws_get(ComunicazioneUnilavLab,ident)
+    if not c.ricevuta:
+        abort(404)
+    return render_template("assenze/ricevuta_unilav.html",c=c,dati=json.loads(c.dati),ricevuta=json.loads(c.ricevuta))
