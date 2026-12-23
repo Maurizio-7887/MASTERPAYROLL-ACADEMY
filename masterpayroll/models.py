@@ -1313,3 +1313,15 @@ class UtilizzoRateoP8Lab(db.Model):
 
 WORKSPACE_MODELS.insert(0,UtilizzoRateoP8Lab)
 WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),RateoP8Lab)
+
+
+class RettificaP8Lab(db.Model):
+    __tablename__="rettifiche_p8_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    competenza_id=db.Column(db.Integer,db.ForeignKey("competenze_p8_lab.id",ondelete="RESTRICT"),nullable=False)
+    motivo=db.Column(db.String(500),nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+
+WORKSPACE_MODELS.insert(0,RettificaP8Lab)
