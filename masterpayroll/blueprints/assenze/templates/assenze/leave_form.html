@@ -3,6 +3,7 @@
 {% block title %}Assenza{% endblock %}
 {% block controlpanel %}{{ cp([("Assenze", url_for('assenze.leaves')), ('Assenza' if lv else 'Nuovo', None)], "hr.leave") }}{% endblock %}
 {% block content %}
+{% if lv and lv.holiday_status.code in ['MAT_OBB','PAT_OBB'] %}<a class="btn btn-outline-primary mb-3" href="{{ url_for('assenze.genitorialita',leave_id=lv.id) }}">Apri fascicolo P1</a>{% endif %}
 <form method="post" class="o-sheet alone" style="max-width:760px">{{ csrf() }}
   {% call row("Dipendente") %}<select name="employee_id" class="form-select form-select-sm" required><option value=""></option>{% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if (lv and lv.employee_id == e.id) or (not lv and emp_id == e.id) }}>{{ e.name }}</option>{% endfor %}</select>{% endcall %}
   {% call row("Tipo di assenza") %}<select name="holiday_status_id" class="form-select form-select-sm" required>{% for t in types %}<option value="{{ t.id }}" {{ 'selected' if lv and lv.holiday_status_id == t.id }}>{{ t.name }} ({{ t.code }}){{ ' · non retribuita' if t.unpaid }}</option>{% endfor %}</select>{% endcall %}
