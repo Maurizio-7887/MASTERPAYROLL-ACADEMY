@@ -1,5 +1,5 @@
 from decimal import Decimal
-from .models import RataTerziLab,VersamentoTerziLab,db
+from .models import RataTerziLab,VersamentoTerziLab,StornoRataTerziLab,db
 from .permessi104 import numero,euro
 
 def versato(r):
@@ -11,6 +11,8 @@ def registra(workspace_id,rata_id,data,riferimento,importo):
     r=RataTerziLab.query.filter_by(workspace_id=workspace_id,id=rata_id).first()
     if not r:
         raise ValueError("Rata non disponibile.")
+    if StornoRataTerziLab.query.filter_by(workspace_id=workspace_id,rata_id=r.id).first():
+        raise ValueError("Rata stornata: versamento non consentito.")
     importo=euro(numero(importo))
     riferimento=str(riferimento or "").strip()
     if not data or data<r.mese or not riferimento or len(riferimento)>100 or importo<=0:
@@ -32,6 +34,8 @@ def riconcilia(workspace_id):
     giornale=[]
     zero=Decimal(0)
     for r in RataTerziLab.query.filter_by(workspace_id=workspace_id).order_by(RataTerziLab.mese,RataTerziLab.id).all():
+        if StornoRataTerziLab.query.filter_by(workspace_id=workspace_id,rata_id=r.id).first():
+            continue
         pagato=versato(r)
         righe.append(dict(rata_id=r.id,creditore=r.creditore,mese=r.mese,trattenuto=r.importo,versato=pagato,debito=r.importo-pagato))
         if r.importo:
