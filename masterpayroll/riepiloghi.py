@@ -76,6 +76,9 @@ def prima_nota(slips):
         t["debito_inail"] += lc["INAIL"]
         t["fondo_tfr"] += lc["TFR"]
         for ln in s.line_ids:
+            for pref,k,segno in (("P8_LORDO_","p8_lordo",1),("P8_CONTRIBUTI_","p8_contributi",-1),("P8_IMPOSTA_","p8_imposta",-1)):
+                if ln.code and ln.code.startswith(pref):
+                    t[k]+=sg*ln.total*segno
             if ln.code and ln.code.startswith("P4_"):
                 t["debiti_terzi"] -= sg * ln.total
     dare = ["retribuzioni", "esenti", "oneri", "inail", "tfr", "fondo_util", "inps_ind", "crediti_erario"]
@@ -93,6 +96,9 @@ def prima_nota(slips):
     for k,conto,descrizione,lato in [("crediti_730","P6C","Crediti erario assistenza fiscale","dare"),("debiti_730","P6D","Debiti erario assistenza fiscale","avere")]:
         if abs(t[k]) >= 0.005:
             righe.append(dict(chiave=k,conto=conto,descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
+    for k,descrizione,lato in [("p8_lordo","Competenze aggiuntive P8","dare"),("p8_contributi","Debiti previdenziali P8","avere"),("p8_imposta","Debiti fiscali P8","avere")]:
+        if abs(t[k])>=0.005:
+            righe.append(dict(chiave=k,conto=k.upper(),descrizione=descrizione,dare=round(t[k],2) if lato=="dare" else 0.0,avere=round(t[k],2) if lato=="avere" else 0.0))
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
     diff = round(sum(r["dare"] for r in righe) - sum(r["avere"] for r in righe), 2)
     if 0.005 <= abs(diff) <= 0.10:
