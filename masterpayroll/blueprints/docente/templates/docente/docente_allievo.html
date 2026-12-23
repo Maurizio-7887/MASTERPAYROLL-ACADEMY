@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf %}
 {% block content %}
+<a class="btn btn-outline-primary mb-3" href="{{ url_for('docente.monitor_p1',user_id=u.id) }}">Monitoraggio laboratorio P1</a>
 <div class="card mb-3"><div class="card-body"><h2 class="h5">Valutazione docente</h2><form method="post">{{ csrf() }}<div class="row g-2">
 <label class="col-md-3">Voto /10<input type="number" step=".1" min="0" max="10" class="form-control" name="voto" value="{{valutazione.voto if valutazione and valutazione.voto is not none else ''}}"></label>
 <label class="col-md-3">Stato<select class="form-select" name="stato">{% for k in ['in corso','da rivedere','completato'] %}<option {{'selected' if valutazione and valutazione.stato==k}}>{{k}}</option>{% endfor %}</select></label>
