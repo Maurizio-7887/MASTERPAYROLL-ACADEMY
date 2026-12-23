@@ -1100,3 +1100,28 @@ class StornoRataTerziLab(db.Model):
     __table_args__=(db.UniqueConstraint("workspace_id","rata_id"),)
 
 WORKSPACE_MODELS.insert(0,StornoRataTerziLab)
+
+
+class AutorizzazioneCigLab(db.Model):
+    __tablename__="autorizzazioni_cig_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    employee_id=db.Column(db.Integer,db.ForeignKey("employees.id",ondelete="CASCADE"),nullable=False)
+    mese=db.Column(db.Date,nullable=False)
+    riferimento=db.Column(db.String(100),nullable=False)
+    tipo=db.Column(db.String(4),nullable=False)
+    ore_previste=db.Column(db.Numeric(8,2),nullable=False)
+    ore_autorizzate=db.Column(db.Numeric(8,2),nullable=False)
+    ore_sospese=db.Column(db.Numeric(8,2),nullable=False)
+    retribuzione_oraria=db.Column(db.Numeric(12,4),nullable=False)
+    aliquota=db.Column(db.Numeric(5,2),nullable=False)
+    massimale_orario=db.Column(db.Numeric(12,4),nullable=False)
+    modalita=db.Column(db.String(10),nullable=False)
+    fonte=db.Column(db.String(500),nullable=False)
+    __table_args__=(db.UniqueConstraint("workspace_id","employee_id","mese"),
+        db.CheckConstraint("tipo IN ('CIGO','CIGS','FIS')"),
+        db.CheckConstraint("modalita IN ('anticipo','diretto')"),
+        db.CheckConstraint("ore_sospese >= 0 AND ore_sospese <= ore_autorizzate AND ore_autorizzate <= ore_previste"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100 AND massimale_orario > 0 AND retribuzione_oraria > 0"))
+
+WORKSPACE_MODELS.insert(WORKSPACE_MODELS.index(Employee),AutorizzazioneCigLab)
