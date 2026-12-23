@@ -30,8 +30,8 @@ def verifica(ws,employee_id,anno):
     return dict(nome=e.name,anno=anno,righe=righe,mesi=mesi,avvisi=avvisi,imponibile=campi[0][1],ritenute=campi[3][1],conguaglio=-voce("CONG_IRPEF"),idoneo=all(r["quadrato"] for r in righe) and not avvisi)
 
 def simulazione_conguaglio(imponibile,ritenute,giorni,determinato=False):
-    if type(giorni) is not int or not 1<=giorni<=365 or cent(imponibile)<0:
-        raise ValueError("Imponibile o giorni non validi.")
+    if type(giorni) is not int or not 1<=giorni<=365 or cent(imponibile)<0 or cent(ritenute)<0:
+        raise ValueError("Imponibile, ritenute o giorni non validi.")
     dovuta=cent(irpef_dovuta_annua(float(imponibile),giorni=giorni,determinato=determinato))
     saldo=dovuta-cent(ritenute)
     return dict(dovuta=dovuta,ritenute=cent(ritenute),saldo=saldo,debito=max(saldo,Decimal(0)),credito=max(-saldo,Decimal(0)),avviso="Simulazione con parametri del motore esistente, senza familiari o altre detrazioni individuali. Non modifica il cedolino; normativa dell'anno da verificare.")
