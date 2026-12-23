@@ -4,7 +4,7 @@ from .models import Employee,CompetenzaP8Lab,Payslip,db
 from .payroll import blocca_workspace
 from .mensilita_aggiuntive import quattordicesima,arretrati
 
-def calcola(tipo,dati,mese):
+def _calcola_base(tipo,dati,mese):
     if not isinstance(mese,date) or mese.day!=1:
         raise ValueError("Indicare il primo giorno del mese di pagamento.")
     if tipo=="quattordicesima":
@@ -21,6 +21,15 @@ def calcola(tipo,dati,mese):
             raise ValueError("Anno di pagamento non coerente.")
         return arretrati(**dati)
     raise ValueError("Tipo competenza non valido.")
+
+def calcola(tipo,dati,mese):
+    d=dict(dati)
+    azienda=d.pop("azienda",None)
+    r=_calcola_base(tipo,d,mese)
+    if azienda is not None:
+        from .contributi_p8 import calcola as calcola_azienda
+        r["azienda"]=calcola_azienda(lordo=r["lordo"],**azienda)
+    return r
 
 def serializza(d):
     return json.dumps(d,default=str,sort_keys=True)
