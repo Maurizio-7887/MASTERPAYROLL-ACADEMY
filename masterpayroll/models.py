@@ -938,3 +938,27 @@ class TentativoAccesso(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     chiave = db.Column(db.String(64), nullable=False, index=True)
     il = db.Column(db.DateTime, nullable=False, index=True)
+
+
+class PraticaGenitorialita(db.Model):
+    """Fascicolo LAB mensile: parametri documentati, senza dati sanitari."""
+    __tablename__ = "pratiche_genitorialita"
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = ws_fk()
+    leave_id = db.Column(db.Integer, db.ForeignKey("leaves.id", ondelete="CASCADE"), nullable=False)
+    mese = db.Column(db.Date, nullable=False)
+    evento = db.Column(db.String(40), nullable=False)
+    rmg = db.Column(db.Numeric(12, 4), nullable=False)
+    aliquota = db.Column(db.Numeric(5, 2), nullable=False)
+    giorni_indennizzabili = db.Column(db.Integer, nullable=False)
+    integrazione_pct = db.Column(db.Numeric(5, 2), nullable=False)
+    anticipato = db.Column(db.Boolean, nullable=False)
+    fonte_parametri = db.Column(db.String(500), nullable=False)
+    __table_args__ = (
+        db.UniqueConstraint("workspace_id", "leave_id", "mese"),
+        db.CheckConstraint("rmg > 0"),
+        db.CheckConstraint("aliquota > 0 AND aliquota <= 100"),
+        db.CheckConstraint("integrazione_pct >= 0 AND integrazione_pct <= 100"),
+        db.CheckConstraint("giorni_indennizzabili >= 1 AND giorni_indennizzabili <= 31"),
+        db.CheckConstraint("evento IN ('maternita_obbligatoria', 'paternita_obbligatoria')"),
+    )
