@@ -1353,3 +1353,18 @@ class ChiusuraMensileLab(db.Model):
     motivo=db.Column(db.Text)
 
 WORKSPACE_MODELS.insert(0,ChiusuraMensileLab)
+
+
+class ChiusuraAnnualeLab(db.Model):
+    __tablename__="chiusure_annuali_lab"
+    id=db.Column(db.Integer,primary_key=True)
+    workspace_id=ws_fk()
+    anno=db.Column(db.Integer,nullable=False)
+    snapshot=db.Column(db.Text,nullable=False)
+    autore=db.Column(db.String(120),nullable=False)
+    created_at=db.Column(db.DateTime,default=now)
+    riaperta_il=db.Column(db.DateTime)
+    riaperta_da=db.Column(db.String(120))
+    motivo=db.Column(db.Text)
+
+WORKSPACE_MODELS.insert(0,ChiusuraAnnualeLab)
