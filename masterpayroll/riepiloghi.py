@@ -108,6 +108,11 @@ def prima_nota(slips):
         if abs(t[k])>=0.005:
             val=round(t[k],2)
             righe.append(dict(chiave=k,conto=k.upper(),descrizione=descrizione,dare=abs(val) if (lato=="dare")== (val>0) else 0.0,avere=abs(val) if (lato=="avere")== (val>0) else 0.0))
+    # Gli storni invertono il lato contabile, senza importi negativi.
+    for r in righe:
+        d,a=r["dare"],r["avere"]
+        r["dare"]=round(max(d,0)+max(-a,0),2)
+        r["avere"]=round(max(a,0)+max(-d,0),2)
     # ogni riga di busta è arrotondata al centesimo: qualche centesimo di differenza va negli arrotondamenti
     diff = round(sum(r["dare"] for r in righe) - sum(r["avere"] for r in righe), 2)
     if 0.005 <= abs(diff) <= 0.10:
