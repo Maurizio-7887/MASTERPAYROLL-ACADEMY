@@ -3,7 +3,7 @@
 {% block title %}Assenze{% endblock %}
 {% block controlpanel %}{% call cp([("Assenze", None)], "hr.leave") %}<a href="{{ url_for('assenze.leave') }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Nuovo</a>{% endcall %}{% endblock %}
 {% block content %}
-<a class="btn btn-outline-primary mb-3" href="{{ url_for('assenze.verifica_p1') }}">Verifica laboratorio P1</a>
+<div class="card mb-3"><div class="card-body"><h2 class="h5">Laboratori specialistici paghe</h2><div class="row g-2">{% for endpoint,nome in [('verifica_p1','P1 — Maternità e paternità'),('permessi104','P2 — Permessi 104'),('cassa_integrazione','P3 — Cassa integrazione'),('trattenute_terzi','P4 — Trattenute terzi'),('unilav','P5 — UniLav'),('assistenza_730','P6 — Assistenza 730'),('autoliquidazione_inail','P7 — INAIL'),('competenze_p8','P8 — Quattordicesima e arretrati')] %}<div class="col-12 col-md-6 col-xl-3"><a class="btn btn-outline-primary w-100 text-start" href="{{url_for('assenze.'~endpoint)}}">{{nome}}</a></div>{% endfor %}</div><h2 class="h5 mt-3">Controlli e chiusure</h2><div class="row g-2">{% for endpoint,nome in [('controllo_mensile','Controllo mensile'),('chiusure_mensili','Chiusure mensili'),('chiusure_annuali','Chiusura annuale'),('progressivi_integrati','Progressivi annuali'),('riconcilia_adempimenti','F24 / UniEmens'),('riconcilia_cu','CU / Conguaglio'),('apertura_esercizio','Apertura esercizio')] %}<div class="col-12 col-md-6 col-xl-3"><a class="btn btn-outline-secondary w-100 text-start" href="{{url_for('assenze.'~endpoint)}}">{{nome}}</a></div>{% endfor %}</div></div></div>
 {% set labels = {'draft':'Bozza','confirm':'Da approvare','validate':'Approvata','refuse':'Rifiutata'} %}
 <form class="o-filters d-flex gap-2 align-items-center mb-2">
   <div class="btn-group btn-group-sm">
@@ -26,5 +26,4 @@
   {% else %}<tr><td colspan="11" class="text-muted p-3">Nessuna assenza.</td></tr>{% endfor %}</tbody>
 </table></div>
 <p class="small text-muted mt-2">Solo le assenze <strong>approvate</strong> entrano nei giorni lavorati della busta paga, con il codice del tipo di assenza (es. <code>worked_days.PNR</code>).</p>
-<p><a class="btn btn-primary" href="{{url_for('assenze.permessi104')}}">P2 — Fascicolo permessi retribuiti</a></p>
-<p><a class="btn btn-primary" href="{{url_for('assenze.trattenute_terzi')}}">P4 — Trattenute verso terzi</a></p><p><a class="btn btn-primary" href="{{url_for('assenze.cassa_integrazione')}}">P3 — Cassa integrazione</a></p><p><a class="btn btn-primary" href="{{url_for('assenze.unilav')}}">P5 — Comunicazioni UniLav</a></p><p><a class="btn btn-primary" href="{{url_for('assenze.assistenza_730')}}">P6 — Assistenza fiscale 730</a></p><p><a class="btn btn-primary" href="{{url_for('assenze.autoliquidazione_inail')}}">P7 — Autoliquidazione INAIL</a></p><p><a href="{{url_for('assenze.competenze_p8')}}">P8 — Quattordicesima e arretrati</a></p>{% endblock %}
+{% endblock %}
