@@ -8,6 +8,8 @@ from .assistenza730 import denaro
 
 def registra(ws,employee_id,inizio,fine,soglia,fonte):
     blocca_workspace(ws)
+    from .chiusura_mensile import verifica_aperto
+    verifica_aperto(ws,inizio,fine)
     p=da_contratti(ws,employee_id,inizio,fine,soglia,fonte)
     for r in p["righe"]:
         mese=date.fromisoformat(r["mese"])
