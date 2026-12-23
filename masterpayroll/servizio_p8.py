@@ -56,18 +56,21 @@ def conferma(ws,ident):
         raise ValueError("Periodo già confermato: occorre una rettifica.")
     if serializza(calcola(p.tipo,json.loads(p.dati),p.mese_pagamento))!=p.risultato:
         raise ValueError("Calcolo non coerente.")
-    p.stato="confermata"
-    db.session.flush()
-    if p.tipo=="quattordicesima":
-        from .registro_ratei_p8 import riserva
-        riserva(ws,p.id)
+    with db.session.begin_nested():
+        p.stato="confermata"
+        db.session.flush()
+        if p.tipo=="quattordicesima":
+            from .registro_ratei_p8 import riserva
+            riserva(ws,p.id)
     return p
 
 
 def riapri(ws,ident,motivo):
-    from .models import UtilizzoRateoP8Lab
+    from .models import UtilizzoRateoP8Lab,LiquidazioneP8Lab
     blocca_workspace(ws)
     p=CompetenzaP8Lab.query.filter_by(workspace_id=ws,id=ident,stato="confermata").first()
+    if p and LiquidazioneP8Lab.query.filter_by(workspace_id=ws,competenza_id=p.id).first():
+        raise ValueError("Competenza già liquidata: utilizzare una nuova pratica dopo lo storno.")
     if not p or not motivo.strip():
         raise ValueError("Competenza o motivazione non valida.")
     if Payslip.query.filter(Payslip.workspace_id==ws,Payslip.employee_id==p.employee_id,Payslip.state.in_(("done","verify")),Payslip.date_from<=p.mese_pagamento,Payslip.date_to>=p.mese_pagamento).first():
