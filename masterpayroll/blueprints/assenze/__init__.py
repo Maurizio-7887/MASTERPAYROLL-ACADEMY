@@ -898,3 +898,14 @@ def progressivi_integrati():
     if not 2000<=anno<=2100:
         raise payroll.UserError("Anno non valido.")
     return render_template("assenze/progressivi_integrati.html",p=prospetto(g.ws.id,anno))
+
+
+@bp.route("/riconcilia-adempimenti")
+@handle_user_error
+def riconcilia_adempimenti():
+    from ...riconcilia_adempimenti import mensile
+    anno=request.args.get("anno",2027,type=int)
+    mese=request.args.get("mese",7,type=int)
+    if not 2000<=anno<=2100 or not 1<=mese<=12:
+        raise payroll.UserError("Periodo non valido.")
+    return render_template("assenze/riconcilia_adempimenti.html",p=mensile(g.ws.id,anno,mese))
