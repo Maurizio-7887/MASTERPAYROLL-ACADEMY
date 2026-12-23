@@ -67,7 +67,7 @@ def leave(leave_id=None):
         if lv is None:
             lv = Leave(workspace_id=g.ws.id, state="confirm", date_from=d1, date_to=d2)
             db.session.add(lv)
-        if lv.id and ws_query(PraticaIndennita).filter_by(leave_id=lv.id).first() and (
+        if lv.id and (ws_query(PraticaIndennita).filter_by(leave_id=lv.id).first() or ws_query(PraticaGenitorialita).filter_by(leave_id=lv.id).first()) and (
                 lv.employee_id != emp.id or lv.holiday_status_id != ltype.id or lv.date_from != d1 or lv.date_to != d2):
             raise payroll.UserError("L'assenza ha già una pratica: mantieni dati e date, o crea una nuova assenza corretta.")
         lv.employee, lv.holiday_status = emp, ltype
