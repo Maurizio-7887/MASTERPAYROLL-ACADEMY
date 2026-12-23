@@ -15,6 +15,11 @@ def voci(slip):
     out={}
     for p in pratiche:
         r=json.loads(p.risultato)
+        if p.tipo=="quattordicesima":
+            from .models import UtilizzoRateoP8Lab
+            utilizzato=sum((u.importo for u in UtilizzoRateoP8Lab.query.filter_by(workspace_id=p.workspace_id,competenza_id=p.id)),Decimal(0))
+            if utilizzato!=Decimal(r["lordo"]):
+                raise ValueError("Ratei P8 non riservati integralmente.")
         for k,segno in (("lordo",1),("contributi",-1),("imposta",-1)):
             a=Decimal(r[k])*segno
             if a:
