@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+<a class="btn btn-primary mb-3" href="{{ url_for('assenze.verifica_p1') }}">Controlla esercizio P1</a>
 <h1>Fascicolo maternità e paternità obbligatoria</h1>
 <p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
 <p>Assenza {{ lv.id }} · {{ lv.date_from }} – {{ lv.date_to }}</p>
