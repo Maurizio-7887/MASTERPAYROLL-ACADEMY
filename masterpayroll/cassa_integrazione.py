@@ -38,3 +38,26 @@ def scritture_incrementali(r):
     a=r["anticipo"]
     return [{"conto":"Crediti verso INPS","dare":a,"avere":Decimal(0)},
             {"conto":"Dipendenti c/retribuzioni","dare":Decimal(0),"avere":a}] if a else []
+
+
+def calcola_pratica(a):
+    if a.mese.day!=1 or not str(a.riferimento or "").strip():
+        raise ValueError("Mese o riferimento autorizzazione non valido.")
+    if not numero(a.ore_sospese)<=numero(a.ore_autorizzate)<=numero(a.ore_previste):
+        raise ValueError("Ore sospese superiori alle ore autorizzate.")
+    return calcola(tipo=a.tipo,anno=a.mese.year,ore_previste=a.ore_previste,ore_sospese=a.ore_sospese,
+        retribuzione_oraria=a.retribuzione_oraria,aliquota=a.aliquota,massimale_orario=a.massimale_orario,
+        modalita=a.modalita,fonte=a.fonte)
+
+def pratica_periodo(employee,contract,d1,d2):
+    from calendar import monthrange
+    from .models import AutorizzazioneCigLab
+    rows=AutorizzazioneCigLab.query.filter_by(workspace_id=employee.workspace_id,employee_id=employee.id).filter(
+        AutorizzazioneCigLab.mese>=d1.replace(day=1),AutorizzazioneCigLab.mese<=d2).all()
+    if not rows:
+        return None
+    if len(rows)!=1 or d1.day!=1 or d2!=d1.replace(day=monthrange(d1.year,d1.month)[1]):
+        raise ValueError("P3 richiede un cedolino mensile completo.")
+    if contract.date_start>d1 or (contract.date_end and contract.date_end<d2):
+        raise ValueError("P3 richiede un contratto attivo per l'intero mese.")
+    return calcola_pratica(rows[0])
