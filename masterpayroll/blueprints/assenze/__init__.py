@@ -814,3 +814,16 @@ def registro_p8():
     if ident:
         ws_get(Employee,ident)
     return render_template("assenze/registro_p8.html",employees=ws_query(Employee).order_by(Employee.last_name).all(),ident=ident,registro=saldo(g.ws.id,ident) if ident else None)
+
+
+@bp.route("/competenze-p8/giornale",methods=["GET","POST"])
+@handle_user_error
+def giornale_p8():
+    from ...giornale_ratei_p8 import accantonamenti
+    righe=[]
+    if request.method=="POST":
+        inizio,fine=f_date("inizio"),f_date("fine")
+        if not inizio or not fine or inizio>fine:
+            raise payroll.UserError("Periodo non valido.")
+        righe=accantonamenti(g.ws.id,inizio,fine)
+    return render_template("assenze/giornale_p8.html",righe=righe,dare=sum(r["dare"] for r in righe),avere=sum(r["avere"] for r in righe))
