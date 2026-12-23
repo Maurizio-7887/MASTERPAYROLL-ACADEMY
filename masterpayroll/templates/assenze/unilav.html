@@ -10,4 +10,4 @@
 {% if r.ricevuta %}<a href="{{url_for('assenze.ricevuta_unilav',ident=r.id)}}">Apri ricevuta {{ricevute[r.id].protocollo}}</a>{% endif %}
 {% if r.stato=='bozza' %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="comunicazione_id" value="{{r.id}}"><button name="azione" value="accetta">Accetta in simulazione</button></form>{% endif %}
 {% if r.stato in ['bozza','accettata'] %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="comunicazione_id" value="{{r.id}}"><label>Motivo annullamento<input name="motivo" maxlength="500" required></label><button name="azione" value="annulla">Annulla</button></form>{% endif %}{% if r.motivo_annullamento %}<p>Motivo: {{r.motivo_annullamento}}</p>{% endif %}</section>{% else %}<p>Nessuna comunicazione.</p>{% endfor %}
-{% endblock %}
+<p><a href="{{url_for('assenze.verifica_p5')}}">Verifica P5</a></p>{% endblock %}
