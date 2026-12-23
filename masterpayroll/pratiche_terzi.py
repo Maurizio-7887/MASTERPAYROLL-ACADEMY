@@ -50,7 +50,7 @@ def registra(slip,netto,atteso):
 
 
 def proteggi_rate(slip):
-    if slip.id and RataTerziLab.query.filter_by(workspace_id=slip.workspace_id,cedolino_id=slip.id).first():
+    if slip.id and (RataTerziLab.query.filter_by(workspace_id=slip.workspace_id,cedolino_id=slip.id).first() or StornoRataTerziLab.query.filter_by(workspace_id=slip.workspace_id,storno_id=slip.id).first()):
         raise ValueError("Cedolino con rate P4 registrate: rettifica controllata necessaria; operazione bloccata.")
 
 def applica_cedolino(slip):
