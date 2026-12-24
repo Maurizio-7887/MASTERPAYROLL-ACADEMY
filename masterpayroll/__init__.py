@@ -7,6 +7,7 @@ from flask import Flask, abort, g, request, session
 from flask_login import LoginManager, current_user
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .models import now, Attivita, User, Workspace, db
 
@@ -83,6 +84,8 @@ def data(d, fmt="%d/%m/%Y"):
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    # Dietro il proxy HTTPS di Railway: i reindirizzamenti devono restare su https://
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=0)
     if not test_config and (os.environ.get("DATABASE_URL") or os.environ.get("RAILWAY_ENVIRONMENT")) and not os.environ.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY obbligatoria nell’ambiente di produzione.")
     app.config.update(
