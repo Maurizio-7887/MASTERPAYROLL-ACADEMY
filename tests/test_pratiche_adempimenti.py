@@ -75,7 +75,23 @@ def test_dossier(docente,ws):
     r=docente.get("/adempimenti-lab?anno=2026&mese=9&formato=zip")
     assert r.status_code==200
     with zipfile.ZipFile(io.BytesIO(r.data)) as z:
-        assert len(z.namelist())==7
+        expected = {
+            "01_uniemens_DATI_LAB.csv", "01_uniemens_INTEGRATO_LAB.csv",
+            "02_F24_DATI_LAB.csv", "03_CU_DATI_LAB.csv",
+            "04_770_DATI_LAB.csv", "05_INAIL_DATI_LAB.csv",
+            "06_LUL_RIGHE_CEDOLINI_LAB.csv", "LEGGIMI.txt",
+            "07_P8_mensile_DATI_LAB.csv", "07_P8_annuale_DATI_LAB.csv",
+            "P8_mensile_AVVISI.txt", "P8_annuale_AVVISI.txt",
+        }
+        assert set(z.namelist()) == expected
+        assert len(z.namelist()) == len(expected)
+        assert z.testzip() is None
+        for periodo in ("mensile", "annuale"):
+            header = z.read(f"07_P8_{periodo}_DATI_LAB.csv").decode("utf-8-sig").splitlines()[0]
+            assert "contributi_ditta" in header.split(";")
+            assert "ritenute_separate" in header.split(";")
+            assert z.read(f"P8_{periodo}_AVVISI.txt").strip()
+        assert b"imponibile" in z.read("01_uniemens_INTEGRATO_LAB.csv")
         assert b"NON INVIARE" in z.read("LEGGIMI.txt")
         assert b"imponibile" in z.read("01_uniemens_DATI_LAB.csv")
     assert docente.get("/static/virgilio.webp").status_code==200
