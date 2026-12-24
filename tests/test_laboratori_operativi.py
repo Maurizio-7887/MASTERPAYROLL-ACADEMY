@@ -23,3 +23,26 @@ def test_laboratorio_render(docente, path):
     assert response.mimetype == "text/html", path
     assert response.request.path != "/login", path
     assert len(response.data) > 500, path
+
+
+def test_riconciliazione_p8_operativa(docente):
+    response = docente.post("/competenze-p8/riconciliazione", data={
+        "saldo_iniziale": "1200", "maturato": "600", "liquidato": "1500",
+        "contributi": "150", "imposta": "310.50",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Residuo: 300.00" in html
+    assert "Netto: 1039.50" in html
+    assert "Costo quattordicesima" in html
+    assert "Debiti previdenziali" in html
+    assert html.count("2100.00") >= 2
+
+
+def test_riconciliazione_p8_rifiuta_eccesso(docente):
+    response = docente.post("/competenze-p8/riconciliazione", data={
+        "saldo_iniziale": "1200", "maturato": "600", "liquidato": "1801",
+        "contributi": "150", "imposta": "310.50",
+    }, follow_redirects=True)
+    assert response.status_code in (200, 400, 422)
+    assert "Liquidazione superiore al debito maturato" in response.get_data(as_text=True)
