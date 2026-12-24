@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 20
     env:
       SECRET_KEY: ci-testing-secret
-      DATABASE_URL: sqlite:///:memory:
+      DATABASE_URL: 'sqlite:///:memory:'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
