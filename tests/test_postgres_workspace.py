@@ -38,3 +38,34 @@ def test_concurrent_workspace_initialization():
         assert Workspace.query.filter_by(owner_id=user_id).count() == 1
         for code in ("AUDIT_2026_V4", "AUDIT_P1", "AUDIT_P2", "AUDIT_P3"):
             assert Parametro.query.filter_by(workspace_id=ids[0], codice=code).count() == 1
+
+
+    # Distinct students must receive distinct workspaces, even under concurrency.
+    with app.app_context():
+        users = [User(username=f"studente_ci_{i}", display_name=f"Studente CI {i}",
+                      role="studente") for i in range(4)]
+        for user in users:
+            user.set_password("ci-only-password")
+        db.session.add_all(users)
+        db.session.commit()
+        user_ids = [user.id for user in users]
+    barrier = Barrier(4, timeout=30)
+
+    def initialize_distinct(uid):
+        with app.app_context():
+            user = db.session.get(User, uid)
+            barrier.wait()
+            ws = ensure_workspace(user)
+            ident = ws.id
+            db.session.commit()
+            return ident
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        distinct_ids = list(pool.map(initialize_distinct, user_ids))
+    assert len(set(distinct_ids)) == 4
+    assert ids[0] not in distinct_ids
+    with app.app_context():
+        for uid, wid in zip(user_ids, distinct_ids):
+            assert Workspace.query.filter_by(owner_id=uid).one().id == wid
+            for code in ("AUDIT_2026_V4", "AUDIT_P1", "AUDIT_P2", "AUDIT_P3"):
+                assert Parametro.query.filter_by(workspace_id=wid, codice=code).count() == 1
